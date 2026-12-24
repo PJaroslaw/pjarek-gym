@@ -463,6 +463,44 @@ class WorkoutIntegrationTest : IntegrationTestSupport() {
     }
 
     @Test
+    fun `an empty workout offers exercise search without preloading the catalog`() {
+        val athlete = user("exercise-search-test")
+        val workout = mockMvc.perform(post("/workouts/ad-hoc").with(athlete).with(csrf()))
+            .andExpect(status().is3xxRedirection).andReturn().response.redirectedUrl!!
+        val page = mockMvc.perform(get(workout).with(athlete))
+            .andExpect(status().isOk).andReturn().response.contentAsString
+
+        assertPostFormsHaveOneCsrfToken(page)
+        val form = page.substringAfter("action=\"$workout/exercises\"", "").substringBefore("</form>")
+        assertTrue(form.contains("data-exercise-picker"))
+        assertTrue(form.contains("type=\"search\""))
+        assertTrue(form.contains("id=\"workout-search\""))
+        assertTrue(form.contains("type=\"hidden\" name=\"exerciseId\""))
+        assertFalse(form.contains("<select"))
+        assertFalse(page.contains("Dumbbell Bench Press"))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["PAUSED", "COMPLETED"])
+    fun `inactive workouts hide search and reject adding a matching exercise`(state: String) {
+        val owner = jdbc.queryForObject("SELECT id FROM app_user WHERE username='exercise-search-test'", UUID::class.java)!!
+        val workout = jdbc.queryForObject(
+            """INSERT INTO workout(owner_id,title,status,completed_at,active_since)
+                VALUES (?,'Inactive',?,CASE WHEN ?='COMPLETED' THEN now() ELSE NULL END,NULL) RETURNING id""",
+            UUID::class.java, owner, state, state
+        )!!
+        val exercise = jdbc.queryForObject("SELECT id FROM exercise WHERE name='Dumbbell Bench Press'", Long::class.java)!!
+        val athlete = user("exercise-search-test")
+        val page = mockMvc.perform(get("/workouts/$workout").with(athlete))
+            .andExpect(status().isOk).andReturn().response.contentAsString
+        assertFalse(page.contains("data-exercise-picker"))
+        assertFalse(page.contains("#workout-search"))
+        mockMvc.perform(post("/workouts/$workout/exercises").param("exerciseId", exercise.toString()).with(athlete).with(csrf()))
+            .andExpect(status().is3xxRedirection)
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM workout_exercise WHERE workout_id=?", Int::class.java, workout))
+    }
+
+    @Test
     fun `ad hoc workouts add exercises and pause and resume on the selected exercise`() {
         val redirect = mockMvc.perform(post("/workouts/ad-hoc").with(user("exercise-search-test")).with(csrf()))
             .andExpect(status().is3xxRedirection)
@@ -487,6 +525,9 @@ class WorkoutIntegrationTest : IntegrationTestSupport() {
             .andExpect(content().string(containsString("Show exercise notes and image")))
             .andExpect(content().string(containsString("Incline Dumbbell Press")))
             .andReturn().response.contentAsString
+        assertTrue(selectedExercisePage.contains("href=\"#workout-search\""))
+        assertTrue(selectedExercisePage.contains("data-exercise-picker"))
+        assertFalse(selectedExercisePage.contains("Dumbbell Bench Press"))
         assertFalse(selectedExercisePage.contains("Move exercise earlier"))
         assertFalse(selectedExercisePage.contains("Move exercise later"))
         assertTrue(selectedExercisePage.contains("<details class=\"exercise-instructions\">"))

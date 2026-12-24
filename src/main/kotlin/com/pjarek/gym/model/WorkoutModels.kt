@@ -13,7 +13,6 @@ data class WorkoutPage(
     val exerciseNumber: Int,
     val previousExerciseId: UUID?,
     val nextExerciseId: UUID?,
-    val exercises: List<Map<String, Any?>>,
     val sets: List<Map<String, Any?>>,
     val previousSets: List<Map<String, Any?>>,
     val nextSet: SetInput

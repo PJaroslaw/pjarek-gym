@@ -5,7 +5,6 @@ import com.pjarek.gym.model.SetInput
 import com.pjarek.gym.model.Tracking
 import com.pjarek.gym.model.WorkoutPage
 import com.pjarek.gym.model.clockLabel
-import com.pjarek.gym.repository.ExerciseRepository
 import com.pjarek.gym.repository.WorkoutRepository
 import java.math.BigDecimal
 import java.time.Instant
@@ -17,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional
 class WorkoutService(
     private val workoutRepository: WorkoutRepository,
     private val trackingService: TrackingService,
-    private val exerciseRepository: ExerciseRepository,
     private val accountService: AccountService,
     private val userAccess: UserAccess
 ) {
@@ -52,7 +50,7 @@ class WorkoutService(
             workout, restRemainingMillis(restSeconds, restStartedAt), items,
             if (completed) workoutRepository.sessionVolume(id) else null, sessionSets,
             current, currentIndex + 1, items.getOrNull(currentIndex - 1)?.get("id") as? UUID,
-            items.getOrNull(currentIndex + 1)?.get("id") as? UUID, exerciseRepository.activeNames(),
+            items.getOrNull(currentIndex + 1)?.get("id") as? UUID,
             sets, previousDisplaySets, next
         )
     }

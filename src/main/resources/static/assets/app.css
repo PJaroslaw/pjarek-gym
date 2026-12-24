@@ -43,8 +43,18 @@
 .set-entry-form button{min-height:40px}
 .workout-step-nav{display:flex;justify-content:space-between;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
 .add-workout-exercise{width:min(100%,900px);margin-inline:auto}
-.add-workout-exercise summary{cursor:pointer;color:var(--mint);font-weight:600}
-.add-workout-exercise form{margin-top:14px}
+.add-workout-exercise h2{margin:0 0 12px;font-size:18px}
+.add-workout-exercise form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px}
+.add-workout-exercise .exercise-picker{display:contents}
+.add-workout-exercise .exercise-picker-search{font-size:16px;min-height:44px;scroll-margin-top:130px}
+.add-workout-exercise .button,.add-workout-exercise .exercise-picker-option{min-height:44px}
+.add-workout-exercise .exercise-picker-results{grid-column:1/-1;grid-row:2;position:static;max-height:min(260px,35dvh);box-shadow:none;overscroll-behavior:contain}
+.add-workout-exercise .exercise-picker-option{font-size:15px;overflow-wrap:anywhere}
+@media(max-width:620px){
+  .workout-page-actions .button{width:100%;padding-inline:8px}
+  .workout-page-actions>a{flex:1}
+  .workout-step-nav .button{padding-inline:8px;white-space:normal;text-align:center}
+}
 @media(max-width:620px){.workout-page-heading{align-items:flex-start;flex-direction:column}.workout-page-actions{width:100%;flex-wrap:wrap}.workout-page-actions form{flex:1}.set-entry-form{grid-template-columns:1fr 1fr}.set-entry-form button{grid-column:1/-1}.workout-step .instruction-box img{width:82px;height:82px;flex-basis:82px}}
 .workout-record-row>a{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:1;min-width:0}
 .workout-record-row>form{flex:0 0 auto}

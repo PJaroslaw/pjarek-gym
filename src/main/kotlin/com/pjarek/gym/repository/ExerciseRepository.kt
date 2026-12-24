@@ -67,10 +67,6 @@ class ExerciseRepository(private val jdbc: NamedParameterJdbcTemplate) {
         }
     }
 
-    fun activeNames(): List<Map<String, Any?>> = jdbc.query(
-        "SELECT id,name FROM exercise WHERE active=TRUE ORDER BY name", emptyMap<String, Any>(), rows
-    )
-
     fun library(): List<Map<String, Any?>> = jdbc.query(
         "SELECT e.id,e.name,e.category,e.equipment,e.primary_muscles,e.source_id FROM exercise e WHERE e.active=TRUE ORDER BY e.name LIMIT 200",
         emptyMap<String, Any>(), rows

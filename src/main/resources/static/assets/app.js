@@ -146,20 +146,9 @@ const initExercisePicker = (picker) => {
     results.append(note);
   };
 
-  const searchExercises = async () => {
-    const query = search.value.trim();
-    if (query.length < 2) {
-      showMessage('Type at least 2 characters to search.');
-      results.hidden = false;
-      search.setAttribute('aria-expanded', 'true');
-      return;
-    }
-
-    activeRequest?.abort();
+  const searchExercises = async (query) => {
+    if (results.hidden) return;
     activeRequest = new AbortController();
-    showMessage('Searching…');
-    results.hidden = false;
-    search.setAttribute('aria-expanded', 'true');
     try {
       const response = await fetch(`/api/exercises/search?q=${encodeURIComponent(query)}`, {
         headers: { Accept: 'application/json' },
@@ -188,22 +177,43 @@ const initExercisePicker = (picker) => {
     }
   };
 
-  search.addEventListener('focus', searchExercises);
+  const queueSearch = () => {
+    clearTimeout(debounce);
+    activeRequest?.abort();
+    const query = search.value.trim();
+    results.hidden = false;
+    search.setAttribute('aria-expanded', 'true');
+    if (query.length < 2) {
+      showMessage('Type at least 2 characters to search.');
+      return;
+    }
+    showMessage('Searching…');
+    debounce = setTimeout(() => searchExercises(query), 180);
+  };
+
+  search.addEventListener('focus', (event) => {
+    if (!results.contains(event.relatedTarget)) queueSearch();
+  });
   search.addEventListener('input', () => {
     selected.value = '';
     search.setCustomValidity('Search for and select an exercise.');
-    clearTimeout(debounce);
-    debounce = setTimeout(searchExercises, 180);
+    queueSearch();
   });
-  search.addEventListener('keydown', (event) => {
+  picker.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
+      search.focus();
       results.hidden = true;
       search.setAttribute('aria-expanded', 'false');
-    } else if (event.key === 'ArrowDown') {
-      const first = results.querySelector('.exercise-picker-option');
-      if (first) {
-        event.preventDefault();
-        first.focus();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (results.hidden) return queueSearch();
+      if (event.target === search) {
+        const options = results.querySelectorAll('.exercise-picker-option');
+        const next = event.key === 'ArrowDown' ? options[0] : options[options.length - 1];
+        next?.focus();
+      } else {
+        const next = event.key === 'ArrowDown' ? event.target.nextElementSibling : event.target.previousElementSibling;
+        (next || search).focus();
       }
     }
   });

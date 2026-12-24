@@ -2,6 +2,10 @@
 
 A self hosted gym log built with Kotlin, Spring Boot, Thymeleaf, HTMX, and PostgreSQL. It supports guided and ad hoc training sessions, personal routines, weighted and bodyweight sets, timed holds, cardio, workout and rest timers, exercise instructions, session history in a calendar, and an admin area.
 
+## Add exercises during a workout
+
+Start an ad hoc workout or a routine day and type at least two characters in **Search exercises**. Try `bench press dumbbel` to find **Dumbbell Bench Press**. Choose a result and tap **＋ Add** to open it. The **＋ Add exercise** shortcut at the top takes you back to search.
+
 ## Choose how to track an exercise
 
 The library suggests tracking for each movement. You can save **My default tracking** on an exercise, choose a different option in a routine, or change it for one session before the first set. For pull-ups, switch between bodyweight, added weight, machine assistance and band assistance on each set. For planks, enter a duration or start a countdown. For cardio, enter the duration and optionally distance in kilometres to see pace.

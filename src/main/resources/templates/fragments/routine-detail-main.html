@@ -53,21 +53,9 @@
             >
               <label>
                 Exercise
-                <div class="exercise-picker" data-exercise-picker>
-                  <input
-                    type="search"
-                    class="exercise-picker-search"
-                    placeholder="Search exercises…"
-                    autocomplete="off"
-                    aria-label="Search exercise"
-                    aria-expanded="false"
-                    th:value="${item.exercise_name}"
-                  />
-                  <input type="hidden" name="exerciseId" th:value="${item.exercise_id}" />
-                  <div class="exercise-picker-results" role="listbox" hidden>
-                    <div class="exercise-picker-message">Type at least 2 characters to search.</div>
-                  </div>
-                </div>
+                <div
+                  th:replace="~{fragments/exercise-picker :: picker(null, ${item.exercise_id}, ${item.exercise_name})}"
+                ></div>
               </label>
               <div th:replace="~{fragments/tracking :: plan(${item})}"></div>
               <button class="button secondary small">Save changes</button>
@@ -87,20 +75,7 @@
         <input type="hidden" name="dayId" th:value="${day.id}" />
         <label>
           Exercise
-          <div class="exercise-picker" data-exercise-picker>
-            <input
-              type="search"
-              class="exercise-picker-search"
-              placeholder="Search exercises…"
-              autocomplete="off"
-              aria-label="Search exercises"
-              aria-expanded="false"
-            />
-            <input type="hidden" name="exerciseId" />
-            <div class="exercise-picker-results" role="listbox" hidden>
-              <div class="exercise-picker-message">Type at least 2 characters to search.</div>
-            </div>
-          </div>
+          <div th:replace="~{fragments/exercise-picker :: picker(null, null, null)}"></div>
         </label>
         <div th:replace="~{fragments/tracking :: plan(${null})}"></div>
         <button class="button secondary small">＋ Add exercise</button>
