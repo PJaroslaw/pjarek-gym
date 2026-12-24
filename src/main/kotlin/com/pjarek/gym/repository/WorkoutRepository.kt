@@ -1,6 +1,9 @@
 package com.pjarek.gym.repository
 
+import com.pjarek.gym.model.RecordedSet
 import java.math.BigDecimal
+import java.sql.Timestamp
+import java.time.Instant
 import java.util.UUID
 import org.springframework.jdbc.core.ColumnMapRowMapper
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
@@ -21,6 +24,34 @@ class WorkoutRepository(private val jdbc: NamedParameterJdbcTemplate) {
     fun createAdHoc(owner: UUID): UUID = jdbc.queryForObject(
         "INSERT INTO workout(owner_id,title) VALUES (:owner,'Ad hoc workout') RETURNING id", mapOf("owner" to owner), UUID::class.java
     )!!
+
+    fun createCompleted(owner: UUID, dayId: UUID?, title: String, end: Instant, seconds: Int): UUID = jdbc.queryForObject(
+        """INSERT INTO workout(owner_id,routine_day_id,title,status,started_at,completed_at,elapsed_seconds,active_since)
+            VALUES (:owner,:dayId,:title,'COMPLETED',:start,:end,:seconds,NULL) RETURNING id""",
+        mapOf("owner" to owner, "dayId" to dayId, "title" to title, "start" to Timestamp.from(end.minusSeconds(seconds.toLong())),
+            "end" to Timestamp.from(end), "seconds" to seconds), UUID::class.java
+    )!!
+
+    fun addPlannedExercise(workout: UUID, item: UUID, exercise: Long, position: Int): UUID? = jdbc.query(
+        """INSERT INTO workout_exercise(workout_id,exercise_id,position,instructions_snapshot,planned_sets,min_reps,max_reps,rest_seconds)
+            SELECT w.id,e.id,:position,e.instructions,ri.planned_sets,ri.min_reps,ri.max_reps,ri.rest_seconds
+            FROM workout w JOIN routine_item ri ON ri.day_id=w.routine_day_id JOIN exercise e ON e.id=ri.exercise_id
+            WHERE w.id=:workout AND ri.id=:item AND e.id=:exercise RETURNING id""",
+        mapOf("workout" to workout, "item" to item, "exercise" to exercise, "position" to position),
+        { rs, _ -> rs.getObject("id", UUID::class.java) }
+    ).firstOrNull()
+
+    fun insertPastSets(itemId: UUID, sets: List<RecordedSet>, end: Instant) {
+        val completedAt = Timestamp.from(end)
+        jdbc.batchUpdate(
+            """INSERT INTO workout_set(workout_exercise_id,set_number,reps,weight,completed_at)
+                VALUES (:item,:number,:reps,:weight,:completedAt)""",
+            sets.mapIndexed { index, set ->
+                mapOf("item" to itemId, "number" to index + 1, "reps" to set.reps,
+                    "weight" to set.kilograms, "completedAt" to completedAt)
+            }.toTypedArray()
+        )
+    }
 
     fun createFromRoutine(owner: UUID, dayId: UUID, title: String): UUID {
         val workout = jdbc.queryForObject(

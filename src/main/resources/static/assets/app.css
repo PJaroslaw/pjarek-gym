@@ -396,3 +396,21 @@ select option{background:var(--option-bg);color:var(--option-color)}
 .dashboard-routine-manage{display:inline-block;margin-top:8px;color:var(--mint);font-size:11px}
 .dashboard-routine>summary:focus-visible,.dashboard-routine-manage:focus-visible{outline:2px solid var(--mint);outline-offset:3px;border-radius:3px}
 @media(max-width:620px){.dashboard-routine-days{padding-left:8px}.dashboard-routine-day{align-items:flex-start;flex-wrap:wrap}.dashboard-routine-day form{width:100%}.dashboard-routine-day .button{width:100%}}
+
+.past-start,.past-exercise .inline-form{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin-top:16px}
+.past-start{margin-bottom:16px}
+.past-start label{flex:1 1 150px}
+.past-start label,.past-workout label{display:grid;gap:5px;min-width:0;font-size:13px;color:var(--muted)}
+.past-start select,.past-workout input{width:100%;min-width:0;font-size:16px}
+.past-workout{max-width:720px;margin:auto}
+.past-details{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px}
+.past-details label:first-child{grid-column:1/-1}
+.past-exercise .exercise-picker{margin-top:10px}
+.past-exercise .inline-form{justify-content:space-between}
+.past-set{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:12px}
+.past-set .set-count{margin-bottom:11px}
+.past-set .icon-button{width:42px;height:42px}
+.past-set:only-child .icon-button{display:none}
+.past-workout [data-exercises]{margin-top:16px}
+.past-workout .button:disabled{opacity:.5;cursor:default}
+@media(max-width:620px){.past-details{grid-template-columns:minmax(0,1fr)}.past-start .button{flex:auto}.past-set{gap:6px}.past-exercise .inline-form .button{flex:auto}}

@@ -39,7 +39,13 @@ data class OverviewPage(
     val volumeTrend: List<VolumeTrend>
 )
 
-data class HistoryPage(val calendar: WorkoutCalendarView, val history: List<CompletedWorkout>, val records: List<ExerciseRecord>)
+data class HistoryPage(
+    val calendar: WorkoutCalendarView,
+    val history: List<CompletedWorkout>,
+    val records: List<ExerciseRecord>,
+    val routines: List<RoutineSummary>,
+    val routineDays: List<RoutineDaySummary>
+)
 
 data class WorkoutCalendarDay(val date: LocalDate?, val sessions: Int, val selected: Boolean)
 

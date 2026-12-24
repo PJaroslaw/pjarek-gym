@@ -2,6 +2,10 @@
 
 A self hosted gym log built with Kotlin, Spring Boot, Thymeleaf, HTMX, and PostgreSQL. It supports user-owned workout routines with rep ranges, guided and ad hoc training sessions, set logging, workout and rest timers, exercise instructions, session history in a calendar, and an admin area.
 
+## Log a past workout
+
+Open **History**, select the date you finished training, choose a routine day or **Ad hoc workout**, and select **Log past workout**. A routine day fills in all the planned exercises and sets. Enter the finish time in the time zone shown and the duration in minutes. Adjust the sets, reps, and weights, then select **Save workout**. The session appears on that date without starting a timer or changing your routine.
+
 ## Run with Docker Compose
 
 Requirements: Docker Engine and the Docker Compose plugin. The included [`compose.yaml`](compose.yaml) starts the application and PostgreSQL with persistent database and exercise-image volumes.
