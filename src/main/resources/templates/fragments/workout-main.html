@@ -24,6 +24,13 @@
       </small>
     </div>
     <div class="workout-page-actions" th:if="${workout.status != 'COMPLETED'}">
+      <a
+        th:if="${workout.status == 'IN_PROGRESS' and currentItem != null}"
+        class="button secondary"
+        href="#workout-search"
+      >
+        ＋ Add exercise
+      </a>
       <form method="post" th:action="@{/workouts/{id}/finish(id=${workout.id})}" data-finish-workout>
         <button class="button primary">Finish workout ✓</button>
       </form>
@@ -100,11 +107,6 @@
         No sets logged.
       </small>
     </article>
-  </section>
-
-  <section class="panel empty" th:if="${currentItem == null and workout.status != 'COMPLETED'}">
-    <strong>No exercises in this workout yet.</strong>
-    <p>Add an exercise below to get started.</p>
   </section>
 
   <article
@@ -288,16 +290,13 @@
     </nav>
   </article>
 
-  <details class="panel form-panel add-workout-exercise" th:if="${workout.status == 'IN_PROGRESS'}">
-    <summary>Add an exercise</summary>
-    <form class="inline-form" method="post" th:action="@{/workouts/{id}/exercises(id=${workout.id})}">
-      <select name="exerciseId" required>
-        <option value="" disabled selected>Choose movement</option>
-        <option th:each="e:${exercises}" th:value="${e.id}" th:text="${e.name}">Movement</option>
-      </select>
+  <section class="panel add-workout-exercise" th:if="${workout.status == 'IN_PROGRESS'}">
+    <h2>Add an exercise</h2>
+    <form method="post" th:action="@{/workouts/{id}/exercises(id=${workout.id})}">
+      <div th:replace="~{fragments/exercise-picker :: picker('workout-search', null, null)}"></div>
       <button class="button secondary">＋ Add</button>
     </form>
-  </details>
+  </section>
   <section class="workout-danger-zone">
     <form
       method="post"

@@ -44,7 +44,6 @@ class WorkoutController(private val workoutService: WorkoutService, private val 
         model.addAttribute("exerciseCount", page.items.size)
         model.addAttribute("previousExerciseId", page.previousExerciseId)
         model.addAttribute("nextExerciseId", page.nextExerciseId)
-        model.addAttribute("exercises", page.exercises)
         model.addAttribute("sets", page.sets)
         model.addAttribute("previousSets", page.previousSets)
         model.addAttribute("nextSet", page.nextSet)

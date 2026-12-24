@@ -14,6 +14,7 @@
 ## Product behavior and UI
 
 - Keep behavior consistent with [workout behavior](docs/workouts.md) and the deployed schema in [data and migrations](docs/data-and-migrations.md).
+- All exercise searches and selectors must use the existing fuzzy search implementation. Reuse the shared exercise picker wherever possible. Avoid dropdowns that load the entire exercise catalog.
 - Every delete action is a dangerous action: use the strong red treatment in light, dark, and system themes. Place deletion controls at the bottom of the entity they delete. In the routine editor, an exercise removal control may sit next to that exercise's edit control.
 - A completed workout summary is read-only except for deleting the workout. Recent sessions on the overview do not have delete controls; history provides Show and Delete actions.
 - Keep mobile layouts usable and avoid controls that are visually easy to miss.
