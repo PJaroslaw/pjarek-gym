@@ -1,0 +1,72 @@
+<section
+  xmlns:th="http://www.thymeleaf.org"
+  th:fragment="exercise(item, index)"
+  th:with="prefix=|exercises[${index}]|"
+  class="panel past-exercise"
+>
+  <span class="eyebrow" data-exercise-number th:text="|EXERCISE ${index + 1}|">Exercise</span>
+  <th:block th:if="${item.routineItemId != null}">
+    <h2 th:text="${item.name}">Exercise</h2>
+    <input type="hidden" th:name="|${prefix}.routineItemId|" th:value="${item.routineItemId}" />
+    <input type="hidden" th:name="|${prefix}.exerciseId|" th:value="${item.exerciseId}" />
+    <input type="hidden" th:name="|${prefix}.name|" th:value="${item.name}" />
+  </th:block>
+  <div th:unless="${item.routineItemId != null}" class="exercise-picker" data-exercise-picker>
+    <input
+      type="search"
+      class="exercise-picker-search"
+      th:name="|${prefix}.name|"
+      th:value="${item.name}"
+      placeholder="Search exercises…"
+      autocomplete="off"
+      aria-label="Search exercise"
+      aria-expanded="false"
+      required
+    />
+    <input type="hidden" th:name="|${prefix}.exerciseId|" th:value="${item.exerciseId}" />
+    <div class="exercise-picker-results" role="listbox" hidden></div>
+  </div>
+  <div class="past-sets">
+    <div class="past-set" th:each="s, row : ${item.sets}">
+      <span class="set-count" th:text="${row.count}">1</span>
+      <label>
+        Reps
+        <input
+          type="number"
+          th:name="|${prefix}.sets[${row.index}].reps|"
+          th:value="${s.reps}"
+          inputmode="numeric"
+          min="0"
+          max="1000"
+          required
+        />
+      </label>
+      <label>
+        <span th:text="|Weight (${weightUnit})|">Weight</span>
+        <input
+          type="number"
+          th:name="|${prefix}.sets[${row.index}].weight|"
+          th:value="${s.weight}"
+          inputmode="decimal"
+          min="0"
+          max="2000"
+          th:step="${weightUnit == 'LB' ? '0.25' : '0.01'}"
+          required
+        />
+      </label>
+      <button
+        type="button"
+        class="icon-button danger-strong"
+        data-remove-set
+        title="Remove set"
+        th:aria-label="|Remove set ${row.count}|"
+      >
+        ×
+      </button>
+    </div>
+  </div>
+  <div class="inline-form">
+    <button type="button" class="button secondary" data-add-set>＋ Add set</button>
+    <button type="button" class="button danger-strong" data-remove-exercise>Remove exercise</button>
+  </div>
+</section>

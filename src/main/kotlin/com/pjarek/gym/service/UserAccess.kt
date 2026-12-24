@@ -25,6 +25,9 @@ class UserAccess(
         if (!routineRepository.dayBelongs(day, routine)) throw AccessDeniedException("Routine day is not available")
     }
 
+    fun ownedDayName(dayId: UUID, owner: UUID): String =
+        routineRepository.ownedDayName(dayId, owner) ?: throw AccessDeniedException("Routine day is not available")
+
     fun ownedWorkout(id: UUID, owner: UUID) {
         if (!workoutRepository.owned(id, owner)) throw AccessDeniedException("Workout is not available")
     }

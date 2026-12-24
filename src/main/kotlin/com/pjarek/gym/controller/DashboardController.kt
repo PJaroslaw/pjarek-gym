@@ -39,7 +39,10 @@ class DashboardController(private val dashboardService: DashboardService, privat
         val page = dashboardService.history(userAccess.userId(user), month, day)
         model.addAttribute("calendar", page.calendar)
         model.addAttribute("history", page.history)
+        model.addAttribute("today", LocalDate.now())
         model.addAttribute("records", page.records)
+        model.addAttribute("routines", page.routines)
+        model.addAttribute("routineDays", page.routineDays)
         return "history"
     }
 }

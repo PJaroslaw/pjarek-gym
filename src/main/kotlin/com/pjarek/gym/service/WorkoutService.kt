@@ -117,12 +117,6 @@ class WorkoutService(
         workoutRepository.delete(id)
     }
 
-    private fun validateSet(reps: Int, weight: BigDecimal, unit: String) {
-        require(reps in 0..1000 && WeightUnits.isValidInput(weight, unit)) {
-            "Enter 0–1,000 reps and a valid weight from 0–2,000 in $unit."
-        }
-    }
-
     private fun restRemainingMillis(restSeconds: Int?, restStartedAt: Long?): Long {
         if (restSeconds == null || restSeconds !in 1..900 || restStartedAt == null || restStartedAt <= 0) return 0
         val durationMillis = restSeconds * 1000L
@@ -133,4 +127,10 @@ class WorkoutService(
 
     private fun Map<String, Any?>.withDisplayWeight(unit: String): Map<String, Any?> =
         this + ("displayWeight" to WeightUnits.fromKilograms(this["weight"] as BigDecimal, unit))
+}
+
+internal fun validateSet(reps: Int, weight: BigDecimal, unit: String) {
+    require(reps in 0..1000 && WeightUnits.isValidInput(weight, unit)) {
+        "Enter 0–1,000 reps and a valid weight from 0–2,000 in $unit."
+    }
 }

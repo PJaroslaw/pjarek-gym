@@ -36,7 +36,8 @@ class DashboardService(private val dashboardRepository: DashboardRepository, pri
         val records = dashboardRepository.records(owner).map {
             it.copy(displayWeight = WeightUnits.fromKilograms(it.maxWeight, unit), weightUnit = unit)
         }
-        return HistoryPage(workoutCalendar.view(owner, visibleMonth, selectedDate), history, records)
+        return HistoryPage(workoutCalendar.view(owner, visibleMonth, selectedDate), history, records,
+            dashboardRepository.routines(owner), dashboardRepository.routineDays(owner))
     }
 
     private fun formatDuration(seconds: Int): String {

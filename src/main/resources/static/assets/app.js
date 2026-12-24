@@ -127,9 +127,9 @@ document.querySelectorAll('[data-finish-workout]').forEach((form) => {
   });
 });
 
-document.querySelectorAll('[data-exercise-picker]').forEach((picker) => {
+const initExercisePicker = (picker) => {
   const search = picker.querySelector('.exercise-picker-search');
-  const selected = picker.querySelector('input[name="exerciseId"]');
+  const selected = picker.querySelector('input[type="hidden"]');
   const results = picker.querySelector('.exercise-picker-results');
   let debounce;
   let activeRequest;
@@ -186,6 +186,7 @@ document.querySelectorAll('[data-exercise-picker]').forEach((picker) => {
   search.addEventListener('focus', searchExercises);
   search.addEventListener('input', () => {
     selected.value = '';
+    search.setCustomValidity('Search for and select an exercise.');
     clearTimeout(debounce);
     debounce = setTimeout(searchExercises, 180);
   });
@@ -206,18 +207,14 @@ document.querySelectorAll('[data-exercise-picker]').forEach((picker) => {
     if (!option) return;
     search.value = option.textContent.trim();
     selected.value = option.dataset.exerciseId;
+    search.setCustomValidity('');
     results.hidden = true;
     search.setAttribute('aria-expanded', 'false');
   });
-  picker.closest('form').addEventListener('submit', (event) => {
-    if (!selected.value) {
-      event.preventDefault();
-      search.setCustomValidity('Search for and select an exercise.');
-      search.reportValidity();
-      search.addEventListener('input', () => search.setCustomValidity(''), { once: true });
-    }
-  });
-});
+  if (!selected.value) search.setCustomValidity('Search for and select an exercise.');
+};
+
+document.querySelectorAll('[data-exercise-picker]').forEach(initExercisePicker);
 
 document.addEventListener('click', (event) => {
   document.querySelectorAll('[data-exercise-picker]').forEach((picker) => {
@@ -227,3 +224,60 @@ document.addEventListener('click', (event) => {
     }
   });
 });
+
+const pastWorkout = document.querySelector('[data-past-workout]');
+if (pastWorkout) {
+  const exercises = pastWorkout.querySelector('[data-exercises]');
+  const template = pastWorkout.querySelector('[data-new-exercise]').content;
+  const renumber = () => {
+    pastWorkout.querySelector('[type="submit"]').disabled = !exercises.childElementCount;
+    exercises.querySelectorAll('.past-exercise').forEach((exercise, index) => {
+      exercise.querySelector('[data-exercise-number]').textContent = `EXERCISE ${index + 1}`;
+      exercise.querySelectorAll('input').forEach((input) => {
+        input.name = input.name.replace(/^exercises\[\d+\]/, `exercises[${index}]`);
+      });
+      exercise.querySelectorAll('.past-set').forEach((set, number) => {
+        set.querySelector('.set-count').textContent = number + 1;
+        set.querySelector('[data-remove-set]').setAttribute('aria-label', `Remove set ${number + 1}`);
+        set.querySelectorAll('input').forEach((input) => {
+          input.name = input.name.replace(/sets\[\d+\]/, `sets[${number}]`);
+        });
+      });
+    });
+  };
+
+  exercises.addEventListener('change', (event) => {
+    const first = event.target;
+    if (!first.matches('.past-set:first-child input[name$=".weight"]') || !first.validity.valid) return;
+    first
+      .closest('.past-sets')
+      .querySelectorAll('input[name$=".weight"]')
+      .forEach((weight) => {
+        if (!weight.value) weight.value = first.value;
+      });
+  });
+
+  pastWorkout.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const exercise = button.closest('.past-exercise');
+    if (button.hasAttribute('data-add-exercise')) {
+      const item = template.firstElementChild.cloneNode(true);
+      exercises.append(item);
+      initExercisePicker(item.querySelector('[data-exercise-picker]'));
+      item.querySelector('input[type="search"]').focus();
+    } else if (button.hasAttribute('data-remove-exercise')) {
+      exercise.remove();
+    } else if (button.hasAttribute('data-add-set')) {
+      const sets = exercise.querySelector('.past-sets');
+      const set = (sets.lastElementChild || template.querySelector('.past-set')).cloneNode(true);
+      sets.append(set);
+      set.querySelector('input').focus();
+    } else if (button.hasAttribute('data-remove-set')) {
+      button.closest('.past-set').remove();
+    } else return;
+    renumber();
+  });
+
+  renumber();
+}

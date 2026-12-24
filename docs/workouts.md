@@ -16,6 +16,14 @@ Each logged set stores repetitions and weight. For a planned exercise, the rep f
 
 The workout page shows completed sets separately from the next set to log. Exercise instructions and images can be expanded when needed. The user can move between exercises without losing the current selection when pausing or resuming.
 
+## Past workouts
+
+Select a completion date in **History**, choose a routine day or **Ad hoc workout**, and select **Log past workout**. The date and time are editable. Use the server time zone shown on the form, including for sessions that crossed midnight. The finish time must exist in that zone and cannot be in the future. Enter the workout duration in whole minutes, excluding pauses.
+
+A routine day loads its current exercises in order, with the planned number of sets and maximum reps. Entering the first weight fills blank weights for that exercise. Adjust individual sets, remove exercises you skipped, or add exercises from the library. Adding a set copies the preceding set. For an ad hoc session, search for an exercise to begin. Include at least one exercise with at least one set, and enter zero for an unweighted set.
+
+**Save workout** records the whole session at once and returns to its completion day. The workout counts toward the calendar, volume, and personal bests. Previous performance still follows completion time, so entering an older workout does not replace a more recent result. No timers start, and existing workouts and routine plans stay unchanged. Review the details before saving because completed sessions are read-only except for deletion.
+
 ## Timers and completion
 
 An active workout has one elapsed-time clock. Paused time is excluded, and finishing the workout stores its elapsed duration. Logging a set starts that exercise's rest countdown; canceling the countdown does not change the workout clock or logged set.

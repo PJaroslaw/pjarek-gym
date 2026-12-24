@@ -22,6 +22,8 @@ Completed workout calendar lookups use the partial `workout_owner_completed_idx`
 
 Routine and workout exercise rows keep the planned set count, rep range, and rest duration. A workout exercise also stores the instructions used for that session. These snapshots preserve context if the exercise catalog or routine changes later.
 
+A past workout is inserted as `COMPLETED` with `active_since` null. The supplied finish time determines `completed_at`, and subtracting the supplied duration in seconds gives `started_at`. Each set uses the same finish time because the form does not collect individual set times. The workout, exercise snapshots, and sets are saved in one transaction without pause or resume events.
+
 ## Canonical values
 
 Set weights are stored as kilograms regardless of the user's selected display unit. `app_user.weight_unit` controls conversion for input and display. Theme preference is stored per user as `LIGHT`, `DARK`, or `SYSTEM`.

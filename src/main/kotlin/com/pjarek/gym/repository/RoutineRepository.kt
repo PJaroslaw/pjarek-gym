@@ -18,6 +18,19 @@ class RoutineRepository(private val jdbc: NamedParameterJdbcTemplate) {
         mapOf("dayId" to dayId, "routineId" to routineId), Int::class.java
     ) == 1
 
+    fun ownedDayName(dayId: UUID, owner: UUID): String? = jdbc.query(
+        """SELECT d.name FROM routine_day d JOIN routine r ON r.id=d.routine_id
+            WHERE d.id=:dayId AND r.owner_id=:owner""",
+        mapOf("dayId" to dayId, "owner" to owner), { rs, _ -> rs.getString("name") }
+    ).firstOrNull()
+
+    fun dayItems(dayId: UUID): List<Map<String, Any?>> = jdbc.query(
+        """SELECT ri.id,ri.exercise_id,e.name exercise_name,ri.planned_sets,ri.max_reps
+            FROM routine_item ri JOIN exercise e ON e.id=ri.exercise_id
+            WHERE ri.day_id=:dayId ORDER BY ri.position""",
+        mapOf("dayId" to dayId), rows
+    )
+
     fun list(owner: UUID): List<Map<String, Any?>> = jdbc.query(
         "SELECT id,name FROM routine WHERE owner_id=:owner ORDER BY name", mapOf("owner" to owner), rows
     )

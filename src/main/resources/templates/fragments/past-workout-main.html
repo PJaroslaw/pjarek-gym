@@ -1,0 +1,55 @@
+<main xmlns:th="http://www.thymeleaf.org" class="past-workout">
+  <a class="back-link" th:href="@{/history(day=${entry.completedAt?.toLocalDate()})}">← History</a>
+  <div class="page-title">
+    <div>
+      <span class="eyebrow">WORKOUT HISTORY</span>
+      <h1>Log past workout</h1>
+      <p th:if="${entry.dayId != null}">Adjust the planned sets to match your workout. Your routine won’t change.</p>
+    </div>
+  </div>
+  <form method="post" th:action="@{/workouts/past}" data-past-workout>
+    <input th:if="${entry.dayId != null}" type="hidden" name="dayId" th:value="${entry.dayId}" />
+    <section class="panel past-details">
+      <label>
+        Workout name
+        <input type="text" name="title" maxlength="160" required th:value="${entry.title}" />
+      </label>
+      <label>
+        <span th:text="|Finished at (${timeZone})|">Finished at</span>
+        <input
+          type="datetime-local"
+          name="completedAt"
+          min="0001-01-01T00:00"
+          th:max="${latestFinish}"
+          required
+          th:value="${entry.completedAt}"
+        />
+      </label>
+      <label>
+        Duration (minutes)
+        <input
+          type="number"
+          name="durationMinutes"
+          min="1"
+          required
+          inputmode="numeric"
+          th:value="${entry.durationMinutes}"
+        />
+      </label>
+    </section>
+    <p class="muted" th:if="${entry.dayId != null}">
+      The first weight fills the remaining blank sets for that exercise. You can change each one.
+    </p>
+    <div data-exercises>
+      <th:block th:each="exercise, row : ${entry.exercises}">
+        <section th:replace="~{fragments/past-exercise :: exercise(${exercise}, ${row.index})}"></section>
+      </th:block>
+    </div>
+    <template data-new-exercise>
+      <section th:replace="~{fragments/past-exercise :: exercise(${blankExercise}, 0)}"></section>
+    </template>
+    <button class="button secondary" type="button" data-add-exercise>＋ Add exercise</button>
+    <p class="muted">Review your sets before saving. Completed workouts are read-only.</p>
+    <button class="button primary full" type="submit">Save workout</button>
+  </form>
+</main>
