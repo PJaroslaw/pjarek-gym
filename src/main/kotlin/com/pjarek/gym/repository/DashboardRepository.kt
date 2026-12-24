@@ -39,7 +39,10 @@ class DashboardRepository(private val jdbc: NamedParameterJdbcTemplate) {
     )
 
     fun history(owner: UUID, start: Timestamp, end: Timestamp): List<CompletedWorkout> = jdbc.query(
-        """SELECT w.id,w.title,w.started_at,w.completed_at,w.elapsed_seconds,count(s.id) sets,coalesce(sum(s.reps*s.weight),0) volume
+        """SELECT w.id,w.title,w.started_at,w.completed_at,w.elapsed_seconds,
+                count(s.id) FILTER (WHERE s.tracking <> 'CARDIO') sets,
+                count(s.id) FILTER (WHERE s.tracking = 'CARDIO') activities,
+                coalesce(sum(s.reps*s.weight),0) volume
             FROM workout w LEFT JOIN workout_exercise we ON we.workout_id=w.id LEFT JOIN workout_set s ON s.workout_exercise_id=we.id
             WHERE w.owner_id=:owner AND w.status='COMPLETED' AND w.completed_at>=:start AND w.completed_at<:end
             GROUP BY w.id ORDER BY w.completed_at DESC""",
@@ -57,7 +60,14 @@ class DashboardRepository(private val jdbc: NamedParameterJdbcTemplate) {
     )
 
     fun records(owner: UUID): List<ExerciseRecord> = jdbc.query(
-        "SELECT e.name,max(s.weight) max_weight,max(s.reps) max_reps FROM workout_set s JOIN workout_exercise we ON we.id=s.workout_exercise_id JOIN exercise e ON e.id=we.exercise_id JOIN workout w ON w.id=we.workout_id WHERE w.owner_id=:owner AND w.status='COMPLETED' GROUP BY e.name ORDER BY max_weight DESC LIMIT 12",
+        """SELECT e.name,s.tracking,s.band,max(s.reps) max_reps,
+                coalesce(max(s.weight),min(s.assistance_kg)) AS load,max(s.duration_seconds) seconds,
+                max(s.distance_km) distance,min(s.duration_seconds / s.distance_km) pace
+            FROM workout_set s JOIN workout_exercise we ON we.id=s.workout_exercise_id
+            JOIN exercise e ON e.id=we.exercise_id JOIN workout w ON w.id=we.workout_id
+            WHERE w.owner_id=:owner AND w.status='COMPLETED'
+            GROUP BY e.id,e.name,s.tracking,s.band,CASE WHEN s.tracking='ASSISTED' THEN s.reps END
+            ORDER BY e.name,s.tracking,s.band,max_reps DESC""",
         mapOf("owner" to owner), DashboardRowMappers.exerciseRecord
     )
 

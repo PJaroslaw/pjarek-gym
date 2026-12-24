@@ -75,32 +75,26 @@
   </div>
 
   <section class="panel workout-session-summary" th:if="${workout.status == 'COMPLETED'}">
-    <div class="session-summary-volume">
+    <div class="session-summary-volume" th:if="${sessionVolume > 0}">
       <span class="eyebrow">TOTAL VOLUME</span>
       <strong th:text="${#numbers.formatDecimal(sessionVolume,1,0)} + ' kg volume'">0 kg volume</strong>
     </div>
     <div class="empty" th:if="${#lists.isEmpty(sessionExercises)}">This session has no exercises.</div>
     <article class="session-summary-exercise" th:each="e:${sessionExercises}">
       <h2 th:text="${e.name}">Exercise</h2>
-      <small
-        class="session-summary-plan"
-        th:if="${e.planned_sets > 0}"
-        th:text="'Plan: ' + ${e.planned_sets} + ' sets · ' + ${e.min_reps} + '–' + ${e.max_reps} + ' reps'"
-      >
-        Plan
-      </small>
+      <small class="session-summary-plan" th:if="${e.planned_sets > 0}" th:text="'Plan: ' + ${e.planLabel}">Plan</small>
       <div
         class="session-summary-set-heading"
         th:if="${!#lists.isEmpty(sessionSets.?[workout_exercise_id == #vars.e.id])}"
       >
-        <span>SET</span>
-        <span>REPS</span>
-        <span th:text="'WEIGHT (' + ${weightUnit} + ')'">WEIGHT</span>
+        <span th:text="${e.tracking == 'CARDIO' ? '#' : 'SET'}">SET</span>
+        <span>RESULT</span>
+        <span>DETAILS</span>
       </div>
       <div class="session-summary-set" th:each="s:${sessionSets}" th:if="${s.workout_exercise_id == e.id}">
         <span th:text="${s.set_number}">1</span>
-        <span th:text="${s.reps}">8</span>
-        <span th:text="|${s.displayWeight} ${weightUnit}|">20 KG</span>
+        <span th:text="${s.result}">8</span>
+        <span th:text="${s.detail}">20 KG</span>
       </div>
       <small class="session-summary-empty" th:if="${#lists.isEmpty(sessionSets.?[workout_exercise_id == #vars.e.id])}">
         No sets logged.
@@ -122,21 +116,21 @@
       <span class="eyebrow" th:text="'EXERCISE ' + ${exerciseNumber} + ' OF ' + ${exerciseCount}">EXERCISE 1 OF 1</span>
       <span
         class="step-count"
-        th:if="${currentItem.planned_sets > 0 and currentItem.completed_sets < currentItem.planned_sets}"
+        th:if="${currentItem.tracking != 'CARDIO' and currentItem.planned_sets > 0 and currentItem.completed_sets < currentItem.planned_sets}"
         th:text="'SET ' + ${currentItem.completed_sets + 1} + ' OF ' + ${currentItem.planned_sets}"
       >
         SET 1 OF 3
       </span>
       <span
         class="step-count"
-        th:if="${currentItem.planned_sets > 0 and currentItem.completed_sets >= currentItem.planned_sets}"
+        th:if="${currentItem.tracking != 'CARDIO' and currentItem.planned_sets > 0 and currentItem.completed_sets >= currentItem.planned_sets}"
         th:text="${currentItem.planned_sets} + ' PLANNED SETS COMPLETE'"
       >
         PLANNED SETS COMPLETE
       </span>
       <span
         class="step-count"
-        th:if="${currentItem.planned_sets == 0}"
+        th:if="${currentItem.planned_sets == 0 and currentItem.tracking != 'CARDIO'}"
         th:text="'SET ' + ${currentItem.completed_sets + 1}"
       >
         SET 1
@@ -152,6 +146,16 @@
       </div>
     </div>
 
+    <form
+      class="session-tracking"
+      th:if="${workout.status == 'IN_PROGRESS' and #lists.isEmpty(sets)}"
+      method="post"
+      th:action="@{/workouts/{id}/tracking(id=${workout.id})}"
+    >
+      <input type="hidden" name="itemId" th:value="${currentItem.id}" />
+      <label th:replace="~{fragments/tracking :: selector('tracking', ${currentItem.tracking})}"></label>
+      <button class="button secondary small">Apply to this session</button>
+    </form>
     <details class="exercise-instructions">
       <summary>Show exercise notes and image</summary>
       <div class="instruction-box">
@@ -164,30 +168,25 @@
         <div>
           <span class="eyebrow">FORM NOTES</span>
           <p th:text="${currentItem.instructions_snapshot}">Follow controlled form.</p>
-          <small
-            th:if="${currentItem.planned_sets > 0}"
-            th:text="'Plan: ' + ${currentItem.planned_sets} + ' sets · ' + ${currentItem.min_reps} + '–' + ${currentItem.max_reps} + ' reps'"
-          >
-            Plan
-          </small>
+          <small th:if="${currentItem.planned_sets > 0}" th:text="'Plan: ' + ${currentItem.planLabel}">Plan</small>
         </div>
       </div>
     </details>
 
     <section class="sets-table" th:if="${!#lists.isEmpty(sets)}">
-      <h3>Completed sets</h3>
+      <h3 th:text="${currentItem.tracking == 'CARDIO' ? 'Activities' : 'Completed sets'}">Completed sets</h3>
       <div class="set-row set-header">
-        <span>SET</span>
-        <span>REPS</span>
-        <span th:text="'WEIGHT (' + ${weightUnit} + ')'">WEIGHT</span>
+        <span th:text="${currentItem.tracking == 'CARDIO' ? '#' : 'SET'}">SET</span>
+        <span>RESULT</span>
+        <span>DETAILS</span>
         <span>STATUS</span>
         <span th:if="${workout.status == 'IN_PROGRESS'}">ACTIONS</span>
       </div>
       <div class="set-record" th:each="s:${sets}">
         <div class="set-row">
           <span class="set-count" th:text="${s.set_number}">1</span>
-          <span th:text="${s.reps}">10</span>
-          <span th:text="|${s.displayWeight} ${weightUnit}|">20 kg</span>
+          <span th:text="${s.result}">10</span>
+          <span th:text="${s.detail}">20 kg</span>
           <span class="done-mark">✓</span>
           <span class="set-actions" th:if="${workout.status == 'IN_PROGRESS'}">
             <details class="set-edit">
@@ -197,27 +196,13 @@
                 method="post"
                 th:action="@{/workouts/{id}/sets/{setId}/edit(id=${workout.id},setId=${s.id})}"
               >
-                <label>
-                  Reps
-                  <input type="number" name="reps" min="0" max="1000" step="1" th:value="${s.reps}" required />
-                </label>
-                <label>
-                  <span class="field-label">
-                    Weight (
-                    <span th:text="${weightUnit}">KG</span>
-                    )
-                  </span>
-                  <input
-                    type="number"
-                    name="weight"
-                    min="0"
-                    max="2000"
-                    th:attr="step=${weightStep}"
-                    th:value="${s.displayWeight}"
-                    required
-                  />
-                </label>
-                <button class="button secondary small">Save set</button>
+                <div th:replace="~{fragments/tracking :: fields('', ${currentItem.tracking}, ${s.input}, false)}"></div>
+                <button
+                  class="button secondary small"
+                  th:text="${currentItem.tracking == 'CARDIO' ? 'Save activity' : 'Save set'}"
+                >
+                  Save set
+                </button>
               </form>
             </details>
             <form
@@ -248,9 +233,9 @@
         <small th:text="${#dates.format(previousSets[0].completed_at,'d MMM yyyy')}">Date</small>
       </div>
       <div class="previous-set-row" th:each="s:${previousSets}">
-        <span th:text="'Set ' + ${s.set_number}">Set 1</span>
-        <span th:text="${s.reps} + ' reps'">8 reps</span>
-        <span th:text="|${s.displayWeight} ${weightUnit}|">20 KG</span>
+        <span th:text="${(s.tracking == 'CARDIO' ? '#' : 'Set ') + s.set_number}">Set 1</span>
+        <span th:text="${s.result}">8 reps</span>
+        <span th:text="${s.detail}">20 KG</span>
       </div>
     </section>
 
@@ -261,39 +246,15 @@
       th:if="${workout.status == 'IN_PROGRESS'}"
     >
       <input type="hidden" name="itemId" th:value="${currentItem.id}" />
-      <label>
-        Reps
-        <input
-          type="number"
-          name="reps"
-          min="0"
-          max="1000"
-          step="1"
-          inputmode="numeric"
-          th:value="${defaultReps}"
-          required
-          autofocus
-        />
-      </label>
-      <label>
-        <span class="field-label">
-          Weight (
-          <span th:text="${weightUnit}">kg</span>
-          )
-        </span>
-        <input
-          type="number"
-          name="weight"
-          min="0"
-          max="2000"
-          th:attr="step=${weightStep}"
-          th:value="${defaultWeight}"
-          inputmode="decimal"
-          required
-        />
-      </label>
+      <div th:replace="~{fragments/tracking :: fields('', ${currentItem.tracking}, ${nextSet}, false)}"></div>
+      <div class="hold-timer" th:if="${currentItem.tracking == 'TIMED'}" data-hold-timer>
+        <button type="button" class="button secondary" data-start-hold>Start countdown</button>
+        <output aria-live="polite"></output>
+      </div>
+      <button th:if="${currentItem.tracking == 'CARDIO'}" class="button primary">Log activity</button>
       <button
         class="button primary"
+        th:if="${currentItem.tracking != 'CARDIO'}"
         th:text="${currentItem.planned_sets > 0 and currentItem.completed_sets >= currentItem.planned_sets ? 'Log extra set ＋' : 'Log set ＋'}"
       >
         Log set ＋

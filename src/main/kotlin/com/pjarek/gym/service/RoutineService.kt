@@ -1,7 +1,9 @@
 package com.pjarek.gym.service
 
+import com.pjarek.gym.model.ExercisePlan
 import com.pjarek.gym.model.RoutineDetail
-import com.pjarek.gym.repository.ExerciseRepository
+import com.pjarek.gym.model.Tracking
+import com.pjarek.gym.model.durationSeconds
 import com.pjarek.gym.repository.RoutineRepository
 import com.pjarek.gym.repository.WorkoutRepository
 import java.util.UUID
@@ -11,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class RoutineService(
     private val routineRepository: RoutineRepository,
-    private val exerciseRepository: ExerciseRepository,
+    private val trackingService: TrackingService,
     private val workoutRepository: WorkoutRepository,
     private val userAccess: UserAccess
 ) {
@@ -25,7 +27,8 @@ class RoutineService(
 
     fun detail(id: UUID, owner: UUID): RoutineDetail {
         userAccess.ownedRoutine(id, owner)
-        return RoutineDetail(routineRepository.find(id), routineRepository.days(id), routineRepository.items(id))
+        return RoutineDetail(routineRepository.find(id), routineRepository.days(id),
+            trackingService.suggestions(owner, routineRepository.items(id)).map { it.withPlanLabel() })
     }
 
     fun addDay(id: UUID, owner: UUID, name: String) {
@@ -62,18 +65,16 @@ class RoutineService(
         routineRepository.deleteItem(id, itemId)
     }
 
-    fun editItem(id: UUID, itemId: UUID, owner: UUID, exerciseId: Long, sets: Int, minReps: Int, maxReps: Int, rest: Int) {
+    fun editItem(id: UUID, itemId: UUID, owner: UUID, exerciseId: Long, fields: PlanInput) {
         userAccess.ownedRoutine(id, owner)
-        validateExercisePlan(sets, minReps, maxReps, rest)
-        require(exerciseRepository.active(exerciseId)) { "Choose an exercise from the search results." }
-        require(routineRepository.editItem(id, itemId, exerciseId, sets, minReps, maxReps, rest) == 1) { "Exercise not found in this routine." }
+        val plan = fields.plan(trackingService.default(owner, exerciseId))
+        require(routineRepository.editItem(id, itemId, exerciseId, plan) == 1) { "Exercise not found in this routine." }
     }
 
-    fun addItem(id: UUID, dayId: UUID, owner: UUID, exerciseId: Long, sets: Int, minReps: Int, maxReps: Int, rest: Int) {
-        userAccess.ownedRoutine(id, owner); userAccess.ownedDay(dayId, id)
-        validateExercisePlan(sets, minReps, maxReps, rest)
-        require(exerciseRepository.active(exerciseId)) { "Choose an exercise from the search results." }
-        routineRepository.addItem(dayId, exerciseId, sets, minReps, maxReps, rest)
+    fun addItem(id: UUID, dayId: UUID, owner: UUID, exerciseId: Long, fields: PlanInput) {
+        userAccess.ownedRoutine(id, owner)
+        userAccess.ownedDay(dayId, id)
+        routineRepository.addItem(dayId, exerciseId, fields.plan(trackingService.default(owner, exerciseId)))
     }
 
     @Transactional
@@ -85,10 +86,22 @@ class RoutineService(
     private fun validateDayName(name: String) {
         require(name.isNotBlank() && name.trim().length <= 120) { "Enter a day name up to 120 characters." }
     }
+}
 
-    private fun validateExercisePlan(sets: Int, minReps: Int, maxReps: Int, rest: Int) {
-        require(sets in 1..20 && minReps in 1..1000 && maxReps in minReps..1000 && rest in 0..900) {
-            "Use 1–20 sets, a rep range from 1–1,000 with the minimum no greater than the maximum, and 0–900 seconds rest."
-        }
+class PlanInput {
+    var tracking: Tracking? = null
+    var sets = 3
+    var minReps = 8
+    var maxReps = 12
+    var rest = 90
+    var target: String? = null
+
+    fun plan(default: Tracking): ExercisePlan {
+        val type = tracking ?: default
+        if (type == Tracking.CARDIO) return ExercisePlan(type, 1, null, null, durationSeconds(target), 0)
+        require(sets in 1..20 && rest in 0..900)
+        if (type.timed) return ExercisePlan(type, sets, null, null, durationSeconds(target), rest)
+        require(minReps in 1..1000 && maxReps in minReps..1000)
+        return ExercisePlan(type, sets, minReps, maxReps, null, rest)
     }
 }

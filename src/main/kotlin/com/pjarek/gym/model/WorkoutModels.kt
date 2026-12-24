@@ -16,9 +16,7 @@ data class WorkoutPage(
     val exercises: List<Map<String, Any?>>,
     val sets: List<Map<String, Any?>>,
     val previousSets: List<Map<String, Any?>>,
-    val weightStep: String,
-    val defaultReps: Any,
-    val defaultWeight: BigDecimal
+    val nextSet: SetInput
 )
 
 data class LoggedSet(val itemId: UUID, val restSeconds: Int, val restStartedAt: Long)

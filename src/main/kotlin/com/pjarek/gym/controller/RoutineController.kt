@@ -1,5 +1,6 @@
 package com.pjarek.gym.controller
 
+import com.pjarek.gym.service.PlanInput
 import com.pjarek.gym.service.RoutineService
 import com.pjarek.gym.service.UserAccess
 import jakarta.servlet.http.HttpServletResponse
@@ -8,7 +9,9 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.core.userdetails.UserDetails
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
+import org.springframework.validation.BindingResult
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -82,18 +85,18 @@ class RoutineController(private val routineService: RoutineService, private val 
 
     @PostMapping("/routines/{id}/items/{itemId}/edit")
     fun editRoutineItem(@PathVariable id: UUID, @PathVariable itemId: UUID, @AuthenticationPrincipal user: UserDetails,
-                        @RequestParam exerciseId: Long, @RequestParam sets: Int, @RequestParam minReps: Int,
-                        @RequestParam maxReps: Int, @RequestParam rest: Int): String {
-        routineService.editItem(id, itemId, userAccess.userId(user), exerciseId, sets, minReps, maxReps, rest)
+                        @RequestParam exerciseId: Long, @ModelAttribute fields: PlanInput, errors: BindingResult): String {
+        require(!errors.hasErrors())
+        routineService.editItem(id, itemId, userAccess.userId(user), exerciseId, fields)
         return "redirect:/routines/$id"
     }
 
     @PostMapping("/routines/{id}/items")
     fun addRoutineItem(@PathVariable id: UUID, @AuthenticationPrincipal user: UserDetails,
                        @RequestParam dayId: UUID, @RequestParam exerciseId: Long,
-                       @RequestParam(defaultValue = "3") sets: Int, @RequestParam(defaultValue = "8") minReps: Int,
-                       @RequestParam(defaultValue = "12") maxReps: Int, @RequestParam(defaultValue = "90") rest: Int): String {
-        routineService.addItem(id, dayId, userAccess.userId(user), exerciseId, sets, minReps, maxReps, rest)
+                       @ModelAttribute fields: PlanInput, errors: BindingResult): String {
+        require(!errors.hasErrors())
+        routineService.addItem(id, dayId, userAccess.userId(user), exerciseId, fields)
         return "redirect:/routines/$id"
     }
 

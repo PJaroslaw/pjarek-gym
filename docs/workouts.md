@@ -4,15 +4,37 @@
 
 The catalog is imported from `yuhonas/free-exercise-db`. Exercise IDs are numeric catalog identifiers; `source_id` identifies the upstream record. The exercise picker searches names. The full library searches names, primary-muscle metadata, and equipment. Search terms may be entered in any order and tolerate misspellings through PostgreSQL's `pg_trgm` extension.
 
+## Tracking choices
+
+The library suggests tracking from the exercise name, category and equipment. Open an exercise to save **My default tracking** for your account. Choose **Library default** and save to clear the preference. This choice applies to new routine items and ad hoc exercises.
+
+A saved routine keeps its own tracking. In **Edit plan**, select a different option or use the suggestion when it differs from the saved choice. In a live workout, **Apply to this session** changes only the current exercise while it has no logged sets. A past workout also lets you change tracking before saving. Neither action changes your routine or preference.
+
+| Tracking                  | Plan                           | What to log                                     |
+| ------------------------- | ------------------------------ | ----------------------------------------------- |
+| Weighted                  | Sets, rep range and rest       | Reps and load                                   |
+| Bodyweight                | Sets, rep range and rest       | Reps                                            |
+| Bodyweight + added weight | Sets, rep range and rest       | Reps and the extra load                         |
+| Machine assisted          | Sets, rep range and rest       | Reps and the assistance selected on the machine |
+| Band assisted             | Sets, rep range and rest       | Reps and a band label or resistance             |
+| Timed                     | Sets, target duration and rest | Duration of each hold                           |
+| Cardio                    | Target duration                | Duration and optional distance in km            |
+
+You can mix all four bodyweight options in one exercise. For example, log five unassisted pull-ups, then eight with 15 kg of machine assistance, then six with a green band. Choose **Mode** on each set. Enter positive amounts for added load and machine assistance.
+
+Enter time as seconds, `m:ss` or `h:mm:ss`. A treadmill run of `25:00` over 5 km shows a pace of `5:00 /km`. Add another activity for a separate interval.
+
 ## Routines
 
-A routine contains named days, and each day contains ordered exercises. A plan records a set count, minimum and maximum rep counts, and rest duration. Creating a routine does not add a day automatically. Starting a day creates a workout with copies of that day's exercise plan and instruction text, so later plan edits do not rewrite the workout record.
+A routine contains named days, and each day contains ordered exercises. Each exercise has the targets shown above. Creating a routine does not add a day automatically. Starting a day creates a workout with copies of that day's exercise plan and instruction text, so later plan edits do not rewrite the workout record.
 
 Users can also start an ad hoc workout. Starting one from an exercise detail page places that exercise into the new workout and selects it immediately. An exercise added to an active workout becomes the selected exercise.
 
 ## Logging and progression
 
-Each logged set stores repetitions and weight. For a planned exercise, the rep field starts at the plan's maximum reps. Weight starts at zero when there is no previous set, then uses the latest set from the current workout or the most recent completed workout for the same exercise. Weight is stored in kilograms; the user's KG or LB preference controls display and input conversion.
+The entry form starts with the plan's maximum reps or target duration. Weighted exercises start at zero if there is no previous load. Loads, machine assistance and band labels carry over from the latest matching mode in this workout or the last completed workout for that exercise. KG or LB controls load and assistance input and display.
+
+Volume counts reps multiplied by external weight, including added weight. Body mass, assistance, holds and cardio contribute no lifted weight. History separates records by tracking mode. It shows best weight and rep count for weighted sets, most added weight, most bodyweight reps, least machine assistance at each rep count and most reps for each band label. Timed records use the longest hold. Cardio records show longest duration plus farthest distance and fastest pace where available. These bests can come from different attempts.
 
 The workout page shows completed sets separately from the next set to log. Exercise instructions and images can be expanded when needed. The user can move between exercises without losing the current selection when pausing or resuming.
 
@@ -20,13 +42,13 @@ The workout page shows completed sets separately from the next set to log. Exerc
 
 Select a completion date in **History**, choose a routine day or **Ad hoc workout**, and select **Log past workout**. The date and time are editable. Use the server time zone shown on the form, including for sessions that crossed midnight. The finish time must exist in that zone and cannot be in the future. Enter the workout duration in whole minutes, excluding pauses.
 
-A routine day loads its current exercises in order, with the planned number of sets and maximum reps. Entering the first weight fills blank weights for that exercise. Adjust individual sets, remove exercises you skipped, or add exercises from the library. Adding a set copies the preceding set. For an ad hoc session, search for an exercise to begin. Include at least one exercise with at least one set, and enter zero for an unweighted set.
+A routine day loads its current exercises in order, with the planned number of sets and maximum reps or target durations. Cardio starts with one activity. Entering the first weight fills blank weights for that exercise. Adjust individual sets, remove exercises you skipped, or add exercises from the library. Adding a set copies the preceding set. For an ad hoc session, search for an exercise to begin. Include at least one exercise and record at least one set or activity per exercise.
 
 **Save workout** records the whole session at once and returns to its completion day. The workout counts toward the calendar, volume, and personal bests. Previous performance still follows completion time, so entering an older workout does not replace a more recent result. No timers start, and existing workouts and routine plans stay unchanged. Review the details before saving because completed sessions are read-only except for deletion.
 
 ## Timers and completion
 
-An active workout has one elapsed-time clock. Paused time is excluded, and finishing the workout stores its elapsed duration. Logging a set starts that exercise's rest countdown; canceling the countdown does not change the workout clock or logged set.
+An active workout has one elapsed-time clock. Paused time is excluded, and finishing the workout stores its elapsed duration. For a timed hold, **Start countdown** runs a countdown on the current page. Log the actual time when ready. Navigating away stops the hold countdown. Logging a set starts the planned rest countdown if rest is enabled. Cardio skips rest. Canceling rest leaves the workout clock and logged set unchanged.
 
 Finishing a workout marks it complete. The overview and history pages show completed sessions in monthly calendars, grouped by completion date in the server's time zone. Dates with sessions show their count. Select a date to see that day's sessions, use the month arrows to browse, or jump directly to a month. Calendar links use the `day` query parameter for a selected date and `month` for browsing without a selected date. The overview links to session summaries without delete controls. History provides Show and Delete actions for the selected day's sessions and returns to the selected date after a deletion. A completed session's summary displays the date, workout duration, exercises, and logged sets; it is read-only except for deleting the session.
 

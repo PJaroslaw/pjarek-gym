@@ -1,8 +1,8 @@
 package com.pjarek.gym.controller
 
 import com.pjarek.gym.model.PastExercise
-import com.pjarek.gym.model.PastSet
 import com.pjarek.gym.model.PastWorkout
+import com.pjarek.gym.model.SetInput
 import com.pjarek.gym.service.PastWorkoutService
 import com.pjarek.gym.service.UserAccess
 import java.time.LocalDate
@@ -29,6 +29,8 @@ class PastWorkoutController(private val pastWorkoutService: PastWorkoutService, 
     fun bindEntry(binder: WebDataBinder) {
         binder.setAllowedFields("dayId", "title", "completedAt", "durationMinutes",
             "exercises[*].routineItemId", "exercises[*].exerciseId", "exercises[*].name",
+            "exercises[*].tracking", "exercises[*].sets[*].mode", "exercises[*].sets[*].duration",
+            "exercises[*].sets[*].distance", "exercises[*].sets[*].assistance", "exercises[*].sets[*].band",
             "exercises[*].sets[*].reps", "exercises[*].sets[*].weight")
     }
 
@@ -56,7 +58,7 @@ class PastWorkoutController(private val pastWorkoutService: PastWorkoutService, 
     }
 
     private fun render(model: Model): String {
-        model.addAttribute("blankExercise", PastExercise(sets = mutableListOf(PastSet())))
+        model.addAttribute("blankExercise", PastExercise(sets = mutableListOf(SetInput())))
         model.addAttribute("latestFinish", LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES))
         model.addAttribute("timeZone", ZoneId.systemDefault().id)
         return "past-workout"

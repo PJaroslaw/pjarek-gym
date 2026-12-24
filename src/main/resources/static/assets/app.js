@@ -40,7 +40,11 @@ document.querySelectorAll('.rep-range-inputs').forEach((fields) => {
   const minReps = fields.querySelector('input[name="minReps"]');
   const maxReps = fields.querySelector('input[name="maxReps"]');
   const validateRange = () => {
-    const invalidRange = minReps.value !== '' && maxReps.value !== '' && Number(minReps.value) > Number(maxReps.value);
+    const invalidRange =
+      !minReps.disabled &&
+      minReps.value !== '' &&
+      maxReps.value !== '' &&
+      Number(minReps.value) > Number(maxReps.value);
     maxReps.setCustomValidity(invalidRange ? 'Maximum reps must be at least the minimum reps.' : '');
   };
 
@@ -49,7 +53,7 @@ document.querySelectorAll('.rep-range-inputs').forEach((fields) => {
   const form = fields.closest('form');
   form.addEventListener('submit', (event) => {
     validateRange();
-    if (maxReps.validationMessage) {
+    if (!maxReps.disabled && maxReps.validationMessage) {
       event.preventDefault();
       maxReps.reportValidity();
     }
@@ -175,6 +179,7 @@ const initExercisePicker = (picker) => {
         option.className = 'exercise-picker-option';
         option.setAttribute('role', 'option');
         option.dataset.exerciseId = exercise.id;
+        option.dataset.suggestion = exercise.suggestion;
         option.textContent = exercise.name;
         results.append(option);
       });
@@ -207,6 +212,7 @@ const initExercisePicker = (picker) => {
     if (!option) return;
     search.value = option.textContent.trim();
     selected.value = option.dataset.exerciseId;
+    picker.dispatchEvent(new CustomEvent('exercise-selected', { bubbles: true, detail: option.dataset.suggestion }));
     search.setCustomValidity('');
     results.hidden = true;
     search.setAttribute('aria-expanded', 'false');
@@ -233,13 +239,13 @@ if (pastWorkout) {
     pastWorkout.querySelector('[type="submit"]').disabled = !exercises.childElementCount;
     exercises.querySelectorAll('.past-exercise').forEach((exercise, index) => {
       exercise.querySelector('[data-exercise-number]').textContent = `EXERCISE ${index + 1}`;
-      exercise.querySelectorAll('input').forEach((input) => {
+      exercise.querySelectorAll('input, select').forEach((input) => {
         input.name = input.name.replace(/^exercises\[\d+\]/, `exercises[${index}]`);
       });
       exercise.querySelectorAll('.past-set').forEach((set, number) => {
         set.querySelector('.set-count').textContent = number + 1;
         set.querySelector('[data-remove-set]').setAttribute('aria-label', `Remove set ${number + 1}`);
-        set.querySelectorAll('input').forEach((input) => {
+        set.querySelectorAll('input, select').forEach((input) => {
           input.name = input.name.replace(/sets\[\d+\]/, `sets[${number}]`);
         });
       });
@@ -253,7 +259,7 @@ if (pastWorkout) {
       .closest('.past-sets')
       .querySelectorAll('input[name$=".weight"]')
       .forEach((weight) => {
-        if (!weight.value) weight.value = first.value;
+        if (!weight.disabled && !weight.value) weight.value = first.value;
       });
   });
 
@@ -264,6 +270,7 @@ if (pastWorkout) {
     if (button.hasAttribute('data-add-exercise')) {
       const item = template.firstElementChild.cloneNode(true);
       exercises.append(item);
+      item.dispatchEvent(new Event('exercise-added', { bubbles: true }));
       initExercisePicker(item.querySelector('[data-exercise-picker]'));
       item.querySelector('input[type="search"]').focus();
     } else if (button.hasAttribute('data-remove-exercise')) {
@@ -271,8 +278,11 @@ if (pastWorkout) {
     } else if (button.hasAttribute('data-add-set')) {
       const sets = exercise.querySelector('.past-sets');
       const set = (sets.lastElementChild || template.querySelector('.past-set')).cloneNode(true);
+      const selected = sets.lastElementChild?.querySelector('[data-mode]');
+      if (selected) set.querySelector('[data-mode]').value = selected.value;
       sets.append(set);
-      set.querySelector('input').focus();
+      set.dispatchEvent(new Event('exercise-added', { bubbles: true }));
+      set.querySelector('input:enabled').focus();
     } else if (button.hasAttribute('data-remove-set')) {
       button.closest('.past-set').remove();
     } else return;

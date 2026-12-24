@@ -1,8 +1,9 @@
 package com.pjarek.gym.controller
 
+import com.pjarek.gym.model.SetInput
+import com.pjarek.gym.model.Tracking
 import com.pjarek.gym.service.UserAccess
 import com.pjarek.gym.service.WorkoutService
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 import org.springframework.format.annotation.DateTimeFormat
@@ -10,7 +11,9 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.core.userdetails.UserDetails
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
+import org.springframework.validation.BindingResult
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -44,9 +47,7 @@ class WorkoutController(private val workoutService: WorkoutService, private val 
         model.addAttribute("exercises", page.exercises)
         model.addAttribute("sets", page.sets)
         model.addAttribute("previousSets", page.previousSets)
-        model.addAttribute("weightStep", page.weightStep)
-        model.addAttribute("defaultReps", page.defaultReps)
-        model.addAttribute("defaultWeight", page.defaultWeight)
+        model.addAttribute("nextSet", page.nextSet)
         return "workout"
     }
 
@@ -54,17 +55,28 @@ class WorkoutController(private val workoutService: WorkoutService, private val 
     fun addWorkoutExercise(@PathVariable id: UUID, @AuthenticationPrincipal user: UserDetails, @RequestParam exerciseId: Long): String =
         "redirect:/workouts/$id?exercise=${workoutService.addExercise(id, userAccess.userId(user), exerciseId)}"
 
+    @PostMapping("/workouts/{id}/tracking")
+    fun changeTracking(@PathVariable id: UUID, @AuthenticationPrincipal user: UserDetails,
+                       @RequestParam itemId: UUID, @RequestParam tracking: Tracking): String {
+        workoutService.changeTracking(id, userAccess.userId(user), itemId, tracking)
+        return workoutRedirect(id, itemId)
+    }
+
     @PostMapping("/workouts/{id}/sets")
     fun logSet(@PathVariable id: UUID, @AuthenticationPrincipal user: UserDetails, @RequestParam itemId: UUID,
-               @RequestParam reps: Int, @RequestParam weight: BigDecimal): String {
-        val logged = workoutService.logSet(id, userAccess.userId(user), itemId, reps, weight)
+               @ModelAttribute input: SetInput, errors: BindingResult): String {
+        require(!errors.hasErrors())
+        val logged = workoutService.logSet(id, userAccess.userId(user), itemId, input)
+        if (logged.restSeconds == 0) return workoutRedirect(id, itemId)
         return "redirect:/workouts/$id?exercise=${logged.itemId}&restSeconds=${logged.restSeconds}&restStartedAt=${logged.restStartedAt}"
     }
 
     @PostMapping("/workouts/{id}/sets/{setId}/edit")
     fun editWorkoutSet(@PathVariable id: UUID, @PathVariable setId: UUID, @AuthenticationPrincipal user: UserDetails,
-                       @RequestParam reps: Int, @RequestParam weight: BigDecimal): String =
-        "redirect:/workouts/$id?exercise=${workoutService.editSet(id, userAccess.userId(user), setId, reps, weight)}"
+                       @ModelAttribute input: SetInput, errors: BindingResult): String {
+        require(!errors.hasErrors())
+        return workoutRedirect(id, workoutService.editSet(id, userAccess.userId(user), setId, input))
+    }
 
     @PostMapping("/workouts/{id}/sets/{setId}/delete")
     fun deleteWorkoutSet(@PathVariable id: UUID, @PathVariable setId: UUID, @AuthenticationPrincipal user: UserDetails): String =

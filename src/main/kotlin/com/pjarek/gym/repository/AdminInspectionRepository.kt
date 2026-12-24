@@ -45,7 +45,7 @@ class AdminInspectionRepository(private val jdbc: NamedParameterJdbcTemplate) {
     )
 
     fun routineItems(routineId: UUID): List<Map<String, Any?>> = jdbc.query(
-        """SELECT ri.id,ri.day_id,e.name exercise_name,ri.planned_sets,ri.min_reps,ri.max_reps,ri.rest_seconds
+        """SELECT ri.*,e.name exercise_name
             FROM routine_item ri JOIN routine_day d ON d.id=ri.day_id
             JOIN exercise e ON e.id=ri.exercise_id WHERE d.routine_id=:routineId ORDER BY d.position,ri.position""",
         mapOf("routineId" to routineId), rows
@@ -57,14 +57,14 @@ class AdminInspectionRepository(private val jdbc: NamedParameterJdbcTemplate) {
     ).firstOrNull()
 
     fun workoutExercises(workoutId: UUID): List<Map<String, Any?>> = jdbc.query(
-        """SELECT we.id,we.position,e.name exercise_name,we.planned_sets,we.min_reps,we.max_reps
+        """SELECT we.*,e.name exercise_name
             FROM workout_exercise we JOIN exercise e ON e.id=we.exercise_id
             WHERE we.workout_id=:workoutId ORDER BY we.position""",
         mapOf("workoutId" to workoutId), rows
     )
 
     fun sets(workoutId: UUID): List<Map<String, Any?>> = jdbc.query(
-        """SELECT s.id,s.workout_exercise_id,s.set_number,s.reps,s.weight FROM workout_set s
+        """SELECT s.* FROM workout_set s
             JOIN workout_exercise we ON we.id=s.workout_exercise_id
             WHERE we.workout_id=:workoutId ORDER BY we.position,s.set_number""",
         mapOf("workoutId" to workoutId), rows

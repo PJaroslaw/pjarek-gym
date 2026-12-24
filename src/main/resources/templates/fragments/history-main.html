@@ -47,7 +47,7 @@
         <span>
           <strong class="history-session-title" th:text="${w.title}">Workout</strong>
           <small
-            th:text="${#dates.format(w.completedAt,'d MMM yyyy · HH:mm')} + ' · ' + ${w.sets} + ' sets · ' + ${w.durationLabel}"
+            th:text="${#dates.format(w.completedAt,'d MMM yyyy · HH:mm')} + ' · ' + ${w.entryLabel} + ' · ' + ${w.durationLabel}"
           >
             Date
           </small>
@@ -69,16 +69,16 @@
       <div class="section-heading">
         <div>
           <span class="eyebrow">PERSONAL BESTS</span>
-          <h2>Top lifts</h2>
+          <h2>Exercise records</h2>
         </div>
       </div>
       <div class="empty" th:if="${#lists.isEmpty(records)}">Your bests appear as you log workouts.</div>
       <div class="record-row" th:each="r:${records}">
         <span>
           <strong th:text="${r.name}">Exercise</strong>
-          <small th:text="${r.maxReps} + ' reps best'">reps</small>
+          <small th:text="${r.description}">reps</small>
         </span>
-        <strong th:text="|${r.displayWeight} ${r.weightUnit}|">weight</strong>
+        <strong th:text="${r.best}">weight</strong>
       </div>
     </section>
   </div>

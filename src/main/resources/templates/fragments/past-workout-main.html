@@ -38,7 +38,7 @@
       </label>
     </section>
     <p class="muted" th:if="${entry.dayId != null}">
-      The first weight fills the remaining blank sets for that exercise. You can change each one.
+      Choose tracking for each exercise. For weighted sets, the first weight fills the remaining blank weights.
     </p>
     <div data-exercises>
       <th:block th:each="exercise, row : ${entry.exercises}">
@@ -49,7 +49,7 @@
       <section th:replace="~{fragments/past-exercise :: exercise(${blankExercise}, 0)}"></section>
     </template>
     <button class="button secondary" type="button" data-add-exercise>＋ Add exercise</button>
-    <p class="muted">Review your sets before saving. Completed workouts are read-only.</p>
+    <p class="muted">Review your entries before saving. Completed workouts are read-only.</p>
     <button class="button primary full" type="submit">Save workout</button>
   </form>
 </main>

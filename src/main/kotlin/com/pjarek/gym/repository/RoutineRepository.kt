@@ -1,5 +1,6 @@
 package com.pjarek.gym.repository
 
+import com.pjarek.gym.model.ExercisePlan
 import java.util.UUID
 import org.springframework.jdbc.core.ColumnMapRowMapper
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
@@ -25,7 +26,7 @@ class RoutineRepository(private val jdbc: NamedParameterJdbcTemplate) {
     ).firstOrNull()
 
     fun dayItems(dayId: UUID): List<Map<String, Any?>> = jdbc.query(
-        """SELECT ri.id,ri.exercise_id,e.name exercise_name,ri.planned_sets,ri.max_reps
+        """SELECT ri.id,ri.exercise_id,e.name exercise_name,ri.planned_sets,ri.max_reps,ri.tracking,ri.target_seconds
             FROM routine_item ri JOIN exercise e ON e.id=ri.exercise_id
             WHERE ri.day_id=:dayId ORDER BY ri.position""",
         mapOf("dayId" to dayId), rows
@@ -47,7 +48,7 @@ class RoutineRepository(private val jdbc: NamedParameterJdbcTemplate) {
     )
 
     fun items(id: UUID): List<Map<String, Any?>> = jdbc.query(
-        "SELECT ri.*,e.name exercise_name FROM routine_item ri JOIN routine_day d ON d.id=ri.day_id JOIN exercise e ON e.id=ri.exercise_id WHERE d.routine_id=:id ORDER BY d.position,ri.position",
+        "SELECT ri.*,e.name exercise_name,e.name,e.category,e.equipment FROM routine_item ri JOIN routine_day d ON d.id=ri.day_id JOIN exercise e ON e.id=ri.exercise_id WHERE d.routine_id=:id ORDER BY d.position,ri.position",
         mapOf("id" to id), rows
     )
 
@@ -85,18 +86,24 @@ class RoutineRepository(private val jdbc: NamedParameterJdbcTemplate) {
             mapOf("itemId" to itemId, "id" to id))
     }
 
-    fun editItem(id: UUID, itemId: UUID, exerciseId: Long, sets: Int, minReps: Int, maxReps: Int, rest: Int): Int = jdbc.update(
-        "UPDATE routine_item SET exercise_id=:exerciseId,planned_sets=:sets,min_reps=:minReps,max_reps=:maxReps,rest_seconds=:rest WHERE id=:itemId AND day_id IN (SELECT id FROM routine_day WHERE routine_id=:id)",
-        mapOf("id" to id, "itemId" to itemId, "exerciseId" to exerciseId, "sets" to sets, "minReps" to minReps, "maxReps" to maxReps, "rest" to rest)
+    private fun planParams(exerciseId: Long, plan: ExercisePlan) = mapOf(
+        "exerciseId" to exerciseId, "sets" to plan.sets, "min" to plan.minReps, "max" to plan.maxReps,
+        "rest" to plan.rest, "tracking" to plan.tracking.name, "target" to plan.targetSeconds
     )
 
-    fun addItem(dayId: UUID, exerciseId: Long, sets: Int, minReps: Int, maxReps: Int, rest: Int) {
-        val position = jdbc.queryForObject(
-            "SELECT coalesce(max(position),0)+1 FROM routine_item WHERE day_id=:dayId", mapOf("dayId" to dayId), Int::class.java
-        )!!
+    fun editItem(id: UUID, itemId: UUID, exerciseId: Long, plan: ExercisePlan): Int = jdbc.update(
+        """UPDATE routine_item SET exercise_id=:exerciseId,planned_sets=:sets,min_reps=:min,max_reps=:max,
+            rest_seconds=:rest,tracking=:tracking,target_seconds=:target
+            WHERE id=:itemId AND day_id IN (SELECT id FROM routine_day WHERE routine_id=:id)""",
+        planParams(exerciseId, plan) + mapOf("id" to id, "itemId" to itemId)
+    )
+
+    fun addItem(dayId: UUID, exerciseId: Long, plan: ExercisePlan) {
         jdbc.update(
-            "INSERT INTO routine_item(day_id,exercise_id,position,planned_sets,min_reps,max_reps,rest_seconds) VALUES (:dayId,:exerciseId,:position,:sets,:minReps,:maxReps,:rest)",
-            mapOf("dayId" to dayId, "exerciseId" to exerciseId, "position" to position, "sets" to sets, "minReps" to minReps, "maxReps" to maxReps, "rest" to rest)
+            """INSERT INTO routine_item(day_id,exercise_id,position,planned_sets,min_reps,max_reps,rest_seconds,tracking,target_seconds)
+                SELECT :dayId,:exerciseId,coalesce(max(position),0)+1,:sets,:min,:max,:rest,:tracking,:target
+                FROM routine_item WHERE day_id=:dayId""",
+            planParams(exerciseId, plan) + ("dayId" to dayId)
         )
     }
 

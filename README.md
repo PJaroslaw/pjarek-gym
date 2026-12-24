@@ -1,10 +1,16 @@
 # PJarek Gym Log
 
-A self hosted gym log built with Kotlin, Spring Boot, Thymeleaf, HTMX, and PostgreSQL. It supports user-owned workout routines with rep ranges, guided and ad hoc training sessions, set logging, workout and rest timers, exercise instructions, session history in a calendar, and an admin area.
+A self hosted gym log built with Kotlin, Spring Boot, Thymeleaf, HTMX, and PostgreSQL. It supports guided and ad hoc training sessions, personal routines, weighted and bodyweight sets, timed holds, cardio, workout and rest timers, exercise instructions, session history in a calendar, and an admin area.
+
+## Choose how to track an exercise
+
+The library suggests tracking for each movement. You can save **My default tracking** on an exercise, choose a different option in a routine, or change it for one session before the first set. For pull-ups, switch between bodyweight, added weight, machine assistance and band assistance on each set. For planks, enter a duration or start a countdown. For cardio, enter the duration and optionally distance in kilometres to see pace.
+
+Existing routines and workout history keep their recorded reps and weights. To switch a saved exercise, open **Edit plan** in its routine and select **Tracking**. See [Workout behavior](docs/workouts.md) for examples and personal records.
 
 ## Log a past workout
 
-Open **History**, select the date you finished training, choose a routine day or **Ad hoc workout**, and select **Log past workout**. A routine day fills in all the planned exercises and sets. Enter the finish time in the time zone shown and the duration in minutes. Adjust the sets, reps, and weights, then select **Save workout**. The session appears on that date without starting a timer or changing your routine.
+Open **History**, select the date you finished training, choose a routine day or **Ad hoc workout**, and select **Log past workout**. A routine day fills in all the planned exercises and sets. Enter the finish time in the time zone shown and the duration in minutes. Adjust the exercises and measurements, then select **Save workout**. The session appears on that date without starting a timer or changing your routine.
 
 ## Run with Docker Compose
 

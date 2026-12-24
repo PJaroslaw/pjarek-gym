@@ -39,9 +39,9 @@
           <span>
             <strong th:text="${item.exercise_name}">Exercise</strong>
             <small
-              th:text="${item.planned_sets} + ' sets · ' + ${item.min_reps} + '–' + ${item.max_reps} + ' reps · ' + ${item.rest_seconds} + 's rest'"
+              th:text="${item.planLabel + (item.tracking == 'CARDIO' ? '' : ' · ' + item.rest_seconds + 's rest')}"
             >
-              3 sets
+              Plan
             </small>
           </span>
           <details class="routine-item-edit">
@@ -69,24 +69,7 @@
                   </div>
                 </div>
               </label>
-              <div class="three-inputs rep-range-inputs">
-                <label>
-                  Sets
-                  <input type="number" name="sets" min="1" max="20" th:value="${item.planned_sets}" required />
-                </label>
-                <label>
-                  Min reps
-                  <input type="number" name="minReps" min="1" max="1000" th:value="${item.min_reps}" required />
-                </label>
-                <label>
-                  Max reps
-                  <input type="number" name="maxReps" min="1" max="1000" th:value="${item.max_reps}" required />
-                </label>
-                <label>
-                  Rest sec
-                  <input type="number" name="rest" min="0" max="900" th:value="${item.rest_seconds}" required />
-                </label>
-              </div>
+              <div th:replace="~{fragments/tracking :: plan(${item})}"></div>
               <button class="button secondary small">Save changes</button>
             </form>
           </details>
@@ -119,24 +102,7 @@
             </div>
           </div>
         </label>
-        <div class="three-inputs rep-range-inputs">
-          <label>
-            Sets
-            <input type="number" name="sets" min="1" max="20" value="3" required />
-          </label>
-          <label>
-            Min reps
-            <input type="number" name="minReps" min="1" max="1000" value="8" required />
-          </label>
-          <label>
-            Max reps
-            <input type="number" name="maxReps" min="1" max="1000" value="12" required />
-          </label>
-          <label>
-            Rest sec
-            <input type="number" name="rest" min="0" max="900" value="90" required />
-          </label>
-        </div>
+        <div th:replace="~{fragments/tracking :: plan(${null})}"></div>
         <button class="button secondary small">＋ Add exercise</button>
       </form>
       <form

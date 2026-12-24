@@ -63,6 +63,10 @@ class SchemaUpgradeIntegrationTest {
         addEvent(jdbc, activeId, "PAUSED", 100)
         addEvent(jdbc, activeId, "RESUMED", 500)
 
+        migrate(dataSource, "0.2.0.001")
+        jdbc.update("UPDATE exercise SET name='Plank' WHERE id=?", exerciseId)
+        jdbc.update("""INSERT INTO workout_set(workout_exercise_id,set_number,reps,weight)
+            SELECT id,2,60,0 FROM workout_exercise WHERE workout_id=?""", completedId)
         migrate(dataSource, null)
 
         val ownerId = jdbc.queryForObject("SELECT id FROM app_user WHERE username='migration-test'", UUID::class.java)!!
@@ -76,7 +80,7 @@ class SchemaUpgradeIntegrationTest {
         assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM workout WHERE owner_id=?", Int::class.java, ownerId))
         assertEquals(9, jdbc.queryForObject("SELECT count(*) FROM workout_event", Int::class.java))
         assertEquals(UUID::class.java, jdbc.queryForObject("SELECT id FROM routine_item WHERE day_id=? LIMIT 1", UUID::class.java, dayId)!!::class.java)
-        assertEquals(UUID::class.java, jdbc.queryForObject("SELECT id FROM workout_set WHERE workout_exercise_id=?", UUID::class.java, workoutExerciseId)!!::class.java)
+        assertEquals(UUID::class.java, jdbc.queryForObject("SELECT id FROM workout_set WHERE workout_exercise_id=? AND set_number=1", UUID::class.java, workoutExerciseId)!!::class.java)
         assertEquals(
             12,
             jdbc.queryForObject(
@@ -101,7 +105,11 @@ class SchemaUpgradeIntegrationTest {
         assertEquals(700, jdbc.queryForObject("SELECT elapsed_seconds FROM workout WHERE id=?", Int::class.java, completedId))
         assertEquals(800, jdbc.queryForObject("SELECT elapsed_seconds FROM workout WHERE id=?", Int::class.java, pausedId))
         assertEquals(100, jdbc.queryForObject("SELECT elapsed_seconds FROM workout WHERE id=?", Int::class.java, activeId))
-        assertEquals(BigDecimal("45.36"), jdbc.queryForObject("SELECT weight FROM workout_set WHERE workout_exercise_id=?", BigDecimal::class.java, workoutExerciseId))
+        assertEquals("WEIGHTED", jdbc.queryForObject("SELECT tracking FROM workout_exercise WHERE id=?", String::class.java, workoutExerciseId))
+        assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM routine_item WHERE day_id=? AND tracking='WEIGHTED' AND target_seconds IS NULL", Int::class.java, dayId))
+        assertEquals(1, jdbc.queryForObject("""SELECT count(*) FROM workout_set WHERE workout_exercise_id=?
+            AND set_number=2 AND tracking='WEIGHTED' AND reps=60 AND weight=0 AND duration_seconds IS NULL""", Int::class.java, workoutExerciseId))
+        assertEquals(BigDecimal("45.36"), jdbc.queryForObject("SELECT weight FROM workout_set WHERE workout_exercise_id=? AND set_number=1", BigDecimal::class.java, workoutExerciseId))
         val activeSince = jdbc.queryForObject("SELECT active_since FROM workout WHERE id=?", java.sql.Timestamp::class.java, activeId)!!.toInstant()
         assertTrue(activeSince.isAfter(Instant.now().minusSeconds(120)))
         assertTrue(activeSince.isBefore(Instant.now().minusSeconds(80)))

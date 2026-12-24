@@ -26,34 +26,13 @@
     <input type="hidden" th:name="|${prefix}.exerciseId|" th:value="${item.exerciseId}" />
     <div class="exercise-picker-results" role="listbox" hidden></div>
   </div>
+  <label th:replace="~{fragments/tracking :: selector(${prefix + '.tracking'}, ${item.tracking?.name()})}"></label>
   <div class="past-sets">
     <div class="past-set" th:each="s, row : ${item.sets}">
       <span class="set-count" th:text="${row.count}">1</span>
-      <label>
-        Reps
-        <input
-          type="number"
-          th:name="|${prefix}.sets[${row.index}].reps|"
-          th:value="${s.reps}"
-          inputmode="numeric"
-          min="0"
-          max="1000"
-          required
-        />
-      </label>
-      <label>
-        <span th:text="|Weight (${weightUnit})|">Weight</span>
-        <input
-          type="number"
-          th:name="|${prefix}.sets[${row.index}].weight|"
-          th:value="${s.weight}"
-          inputmode="decimal"
-          min="0"
-          max="2000"
-          th:step="${weightUnit == 'LB' ? '0.25' : '0.01'}"
-          required
-        />
-      </label>
+      <div
+        th:replace="~{fragments/tracking :: fields(${prefix + '.sets[' + row.index + '].'}, ${item.tracking?.name() ?: 'WEIGHTED'}, ${s}, true)}"
+      ></div>
       <button
         type="button"
         class="icon-button danger-strong"

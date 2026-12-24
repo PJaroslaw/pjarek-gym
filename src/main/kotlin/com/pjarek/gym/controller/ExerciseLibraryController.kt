@@ -1,21 +1,33 @@
 package com.pjarek.gym.controller
 
+import com.pjarek.gym.model.Tracking
 import com.pjarek.gym.service.ExerciseLibraryService
 import com.pjarek.gym.service.ExerciseSearchService
+import com.pjarek.gym.service.TrackingService
+import com.pjarek.gym.service.UserAccess
 import jakarta.servlet.http.HttpServletResponse
 import java.nio.file.Files
 import java.nio.file.Path
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.security.core.userdetails.UserDetails
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseBody
 
 @Controller
-class ExerciseLibraryController(private val exerciseLibraryService: ExerciseLibraryService, private val exerciseSearchService: ExerciseSearchService, @Value("\${app.exercise-image-dir}") private val imageDir: String) {
+class ExerciseLibraryController(
+    private val trackingService: TrackingService,
+    private val userAccess: UserAccess,
+    private val exerciseLibraryService: ExerciseLibraryService,
+    private val exerciseSearchService: ExerciseSearchService,
+    @Value("\${app.exercise-image-dir}") private val imageDir: String
+) {
     @GetMapping("/exercises")
     fun exercises(@RequestParam(defaultValue="") q: String, @RequestHeader(name="HX-Request", required=false) hx: String?, model: Model): String {
         model.addAttribute("q", q)
@@ -25,12 +37,23 @@ class ExerciseLibraryController(private val exerciseLibraryService: ExerciseLibr
 
     @ResponseBody
     @GetMapping("/api/exercises/search")
-    fun searchExercises(@RequestParam(defaultValue = "") q: String) = exerciseSearchService.search(q)
+    fun searchExercises(@RequestParam(defaultValue = "") q: String, @AuthenticationPrincipal user: UserDetails) =
+        trackingService.suggestions(userAccess.userId(user), exerciseSearchService.search(q))
 
     @GetMapping("/exercise/{id}")
-    fun exercise(@PathVariable id: Long, model: Model): String {
-        model.addAttribute("exercise", exerciseLibraryService.exercise(id))
+    fun exercise(@PathVariable id: Long, @AuthenticationPrincipal user: UserDetails, model: Model): String {
+        val exercise = exerciseLibraryService.exercise(id)
+        model.addAttribute("exercise", exercise)
+        model.addAttribute("libraryTracking", Tracking.suggest(exercise))
+        model.addAttribute("preference", trackingService.preference(userAccess.userId(user), id)?.name)
         return "exercise-detail"
+    }
+
+    @PostMapping("/exercise/{id}/tracking")
+    fun preference(@PathVariable id: Long, @AuthenticationPrincipal user: UserDetails,
+                   @RequestParam tracking: Tracking?): String {
+        trackingService.save(userAccess.userId(user), id, tracking)
+        return "redirect:/exercise/$id"
     }
 
     @GetMapping("/exercise-images/{sourceId}/{index}")
