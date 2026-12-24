@@ -414,3 +414,32 @@ select option{background:var(--option-bg);color:var(--option-color)}
 .past-workout [data-exercises]{margin-top:16px}
 .past-workout .button:disabled{opacity:.5;cursor:default}
 @media(max-width:620px){.past-details{grid-template-columns:minmax(0,1fr)}.past-start .button{flex:auto}.past-set{gap:6px}.past-exercise .inline-form .button{flex:auto}}
+
+/* Exercise tracking */
+.plan-fields,.tracking-preference,.session-tracking,.measurement-fields{display:grid;gap:10px;min-width:0}
+.plan-fields select,.tracking-preference select,.session-tracking select,.measurement-fields select,.measurement-fields input{min-width:0;width:100%;font-size:15px}
+.tracking-preference,.session-tracking{grid-template-columns:minmax(0,1fr) auto;align-items:end;margin:15px 0}
+.tracking-preference label,.session-tracking label,.plan-fields label,.measurement-fields label{display:grid;gap:5px;min-width:0;color:var(--muted);font-size:13px}
+.tracking-preference small{grid-column:1/-1;color:var(--muted)}
+.plan-fields [hidden],.measurement-fields [hidden]{display:none!important}
+.plan-fields [data-plan=time]{grid-column:span 2}
+.plan-fields [data-use-suggestion]{white-space:normal}
+.measurement-fields:is([data-current-mode=TIMED],[data-current-mode=BODYWEIGHT],[data-current-mode=BAND]){grid-template-columns:minmax(0,1fr)}
+.plan-fields .rep-range-inputs,.routine-item-edit-form .plan-fields .rep-range-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.past-exercise>label{margin:12px 0}
+.past-set{grid-template-columns:auto minmax(0,1fr) auto}
+.measurement-fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.measurement-fields label:has([data-mode]),.measurement-fields label[data-for="BAND"] {grid-column:1/-1}
+.measurement-fields output,.hold-timer output{color:var(--mint);font-weight:600}
+.set-entry-form{display:flex;flex-wrap:wrap;align-items:end}
+.set-entry-form .measurement-fields{flex:1 1 310px}
+.hold-timer{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.set-edit-form{grid-template-columns:minmax(0,1fr);width:min(375px,78vw)}
+.set-edit-form label{white-space:normal}
+.set-row>span,.session-summary-set>span,.previous-set-row>span,.record-row>span,.admin-inspect-set>span{overflow-wrap:anywhere;min-width:0}
+.record-row>strong{max-width:45%;overflow-wrap:anywhere;text-align:right}
+@media(max-width:620px){
+  .tracking-preference,.session-tracking{grid-template-columns:minmax(0,1fr)}
+  .set-entry-form>.button,.hold-timer{width:100%}
+  .measurement-fields input,.measurement-fields select{font-size:16px}
+}

@@ -17,7 +17,7 @@ To build the current source locally instead of using the published image:
 docker compose up --build -d
 ```
 
-The GHCR package is public. The app applies pending Flyway migrations at startup. Check service state and logs with `docker compose ps` and `docker compose logs -f app`.
+The GHCR package is public. The app applies pending Flyway migrations at startup. Back up PostgreSQL before the exercise tracking migration. Earlier app versions assume every set has reps and weight and cannot safely read the new modes. Plan for a compatible app version or a coordinated database restore if you need to roll back. Check service state and logs with `docker compose ps` and `docker compose logs -f app`.
 
 ## Configuration
 

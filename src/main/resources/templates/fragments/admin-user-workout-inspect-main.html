@@ -20,22 +20,16 @@
     <div class="empty" th:if="${#lists.isEmpty(workoutExercises)}">This session has no exercises.</div>
     <article class="admin-inspect-day admin-inspect-detail-day" th:each="e:${workoutExercises}">
       <h2 th:text="${e.exercise_name}">Exercise</h2>
-      <small
-        class="admin-inspect-plan"
-        th:if="${e.planned_sets > 0}"
-        th:text="'Plan: ' + ${e.planned_sets} + ' sets · ' + ${e.min_reps} + '–' + ${e.max_reps} + ' reps'"
-      >
-        Plan
-      </small>
+      <small class="admin-inspect-plan" th:text="${e.planLabel}"></small>
       <div class="admin-inspect-set-heading" th:if="${!#lists.isEmpty(sets.?[workout_exercise_id == #vars.e.id])}">
-        <span>SET</span>
-        <span>REPS</span>
-        <span>WEIGHT (KG)</span>
+        <span th:text="${e.tracking == 'CARDIO' ? '#' : 'SET'}">SET</span>
+        <span>RESULT</span>
+        <span>DETAILS</span>
       </div>
       <div class="admin-inspect-set" th:each="s:${sets}" th:if="${s.workout_exercise_id == e.id}">
-        <span th:text="'Set ' + ${s.set_number}">Set</span>
-        <span th:text="${s.reps} + ' reps'">Reps</span>
-        <span th:text="${#numbers.formatDecimal(s.weight,1,2)} + ' kg'">Weight</span>
+        <span th:text="${(s.tracking == 'CARDIO' ? '#' : 'Set ') + s.set_number}">Set</span>
+        <span th:text="${s.result}">Reps</span>
+        <span th:text="${s.tracking == 'WEIGHTED' ? s.weight + ' kg' : s.detail}">Weight</span>
       </div>
       <small th:if="${#lists.isEmpty(sets.?[workout_exercise_id == #vars.e.id])}">No sets logged.</small>
     </article>

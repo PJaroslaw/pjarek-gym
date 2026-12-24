@@ -29,12 +29,13 @@ class AdminInspectionService(private val adminInspectionRepository: AdminInspect
 
     fun routine(id: UUID, routineId: UUID): InspectedRoutine = InspectedRoutine(
         accountService.adminAccount(id), adminInspectionRepository.routine(id, routineId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND),
-        adminInspectionRepository.routineDays(routineId), adminInspectionRepository.routineItems(routineId)
+        adminInspectionRepository.routineDays(routineId), adminInspectionRepository.routineItems(routineId).map { it.withPlanLabel() }
     )
 
     fun workout(id: UUID, workoutId: UUID): InspectedWorkout = InspectedWorkout(
         accountService.adminAccount(id), adminInspectionRepository.workout(id, workoutId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND),
-        adminInspectionRepository.workoutExercises(workoutId), adminInspectionRepository.sets(workoutId)
+        adminInspectionRepository.workoutExercises(workoutId).map { it.withPlanLabel() },
+        adminInspectionRepository.sets(workoutId).map { it.withMeasurements("KG") }
     )
 
     companion object { private const val PAGE_SIZE = 20 }

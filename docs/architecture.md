@@ -12,14 +12,15 @@ Templates live in `src/main/resources/templates`. Page templates compose fragmen
 
 ## Main components
 
-| Area                  | Code                                                                                                                                | Responsibility                                                                      |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Accounts and access   | `SecurityConfig`, `UserAccess`, `AccountController`, `AdminController`, `AccountService`, `AccountRepository`                       | Form login, user preferences, password changes, and admin account actions           |
-| Routines and workouts | `RoutineController`, `WorkoutController`, `PastWorkoutController`, `DashboardController`, their services and repositories           | Plans, training sessions, set logging, timers, overview, and history                |
-| Exercise catalog      | `ExerciseLibraryController`, `ExerciseSearchService`, `ExerciseRepository`, `ExerciseCatalogImporter`, `ExerciseDatasetSyncService` | Catalog search, catalog import, and local image synchronization                     |
-| Admin inspection      | `AdminUserInspectionController`, `AdminInspectionService`, `AdminInspectionRepository`                                              | Read-only, paginated inspection of an account's routines and workouts               |
-| Views and assets      | `templates/`, `static/assets/`                                                                                                      | Server-rendered pages, partial updates, styling, and small client-side interactions |
-| Database              | `db/migration/`                                                                                                                     | Versioned PostgreSQL schema managed by Flyway                                       |
+| Area                  | Code                                                                                                                                | Responsibility                                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Accounts and access   | `SecurityConfig`, `UserAccess`, `AccountController`, `AdminController`, `AccountService`, `AccountRepository`                       | Form login, user preferences, password changes, and admin account actions                             |
+| Routines and workouts | `RoutineController`, `WorkoutController`, `PastWorkoutController`, `DashboardController`, their services and repositories           | Plans, training sessions, set logging, timers, overview, and history                                  |
+| Exercise tracking     | `Tracking`, `TrackingService`, `tracking.html`, `tracking.js`                                                                       | Library suggestions, personal defaults, shared measurement validation and display, countdown and pace |
+| Exercise catalog      | `ExerciseLibraryController`, `ExerciseSearchService`, `ExerciseRepository`, `ExerciseCatalogImporter`, `ExerciseDatasetSyncService` | Catalog search, catalog import, and local image synchronization                                       |
+| Admin inspection      | `AdminUserInspectionController`, `AdminInspectionService`, `AdminInspectionRepository`                                              | Read-only, paginated inspection of an account's routines and workouts                                 |
+| Views and assets      | `templates/`, `static/assets/`                                                                                                      | Server-rendered pages, partial updates, styling, and small client-side interactions                   |
+| Database              | `db/migration/`                                                                                                                     | Versioned PostgreSQL schema managed by Flyway                                                         |
 
 ## Authentication and authorization
 

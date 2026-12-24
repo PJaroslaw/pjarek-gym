@@ -4,29 +4,34 @@ PostgreSQL is the source of truth for accounts, routines, workouts, sets, user p
 
 ## Main records
 
-| Table              | Purpose                                          | Identifier                                  |
-| ------------------ | ------------------------------------------------ | ------------------------------------------- |
-| `app_user`         | Accounts, roles, password state, and preferences | UUID                                        |
-| `routine`          | User-owned training plan                         | UUID                                        |
-| `routine_day`      | Ordered day within a routine                     | UUID                                        |
-| `routine_item`     | Planned exercise within a day                    | UUID                                        |
-| `workout`          | Active or completed session                      | UUID                                        |
-| `workout_exercise` | Exercise and plan snapshot within a session      | UUID                                        |
-| `workout_set`      | Logged repetitions and weight                    | UUID                                        |
-| `workout_event`    | Pause and resume event history                   | UUID                                        |
-| `exercise`         | Upstream exercise catalog record                 | Numeric ID; `source_id` is the upstream key |
+| Table                 | Purpose                                          | Identifier                                  |
+| --------------------- | ------------------------------------------------ | ------------------------------------------- |
+| `app_user`            | Accounts, roles, password state, and preferences | UUID                                        |
+| `routine`             | User-owned training plan                         | UUID                                        |
+| `routine_day`         | Ordered day within a routine                     | UUID                                        |
+| `routine_item`        | Planned exercise within a day                    | UUID                                        |
+| `workout`             | Active or completed session                      | UUID                                        |
+| `workout_exercise`    | Exercise and plan snapshot within a session      | UUID                                        |
+| `workout_set`         | One measured set or cardio activity              | UUID                                        |
+| `workout_event`       | Pause and resume event history                   | UUID                                        |
+| `exercise_preference` | Personal tracking choice                         | Owner UUID and numeric exercise ID          |
+| `exercise`            | Upstream exercise catalog record                 | Numeric ID; `source_id` is the upstream key |
 
 User-owned records reference their owner and cascade when that user is deleted. Routine days and items belong to routines, workout exercises belong to workouts, and workout sets belong to workout exercises. Deleting a workout removes its exercises, sets, and events. Exercise catalog rows remain separate from user-owned IDs so imported exercise identifiers stay aligned with upstream data.
 
 Completed workout calendar lookups use the partial `workout_owner_completed_idx` index on owner and completion time. It supports the month indicators and selected-day session queries without indexing active workouts.
 
-Routine and workout exercise rows keep the planned set count, rep range, and rest duration. A workout exercise also stores the instructions used for that session. These snapshots preserve context if the exercise catalog or routine changes later.
+A routine item stores its tracking mode, planned set count, rest duration and either a rep range or a target in seconds. Cardio uses one planned activity with zero rest. A workout exercise copies these values and can override tracking before the first entry. A workout exercise also stores the instructions used for that session. These snapshots preserve context if the exercise catalog or routine changes later.
 
 A past workout is inserted as `COMPLETED` with `active_since` null. The supplied finish time determines `completed_at`, and subtracting the supplied duration in seconds gives `started_at`. Each set uses the same finish time because the form does not collect individual set times. The workout, exercise snapshots, and sets are saved in one transaction without pause or resume events.
 
 ## Canonical values
 
-Set weights are stored as kilograms regardless of the user's selected display unit. `app_user.weight_unit` controls conversion for input and display. Theme preference is stored per user as `LIGHT`, `DARK`, or `SYSTEM`.
+Flyway migration `V0.3.0_001__exercise_tracking.sql` assigns `WEIGHTED` to all existing routine items, workout exercises and sets. Existing reps, loads, IDs and plan targets stay intact. In particular, a plank recorded as 60 reps at 0 kg remains a 60-rep record. Catalog suggestions apply only when choosing new tracking.
+
+The `tracking_mode` domain constrains the available modes. Each `workout_set` stores its actual mode. Only `WEIGHTED` and `ADDED` have a `weight`, so sums of reps times weight count only external load. `BODYWEIGHT`, `ASSISTED` and `BAND` store reps with no load. Machine assistance uses `assistance_kg` and band assistance uses `band`. `TIMED` and `CARDIO` store positive `duration_seconds` with null reps. Cardio also accepts positive `distance_km` to three decimal places. Pace is calculated from duration and distance on demand.
+
+Set weights and machine assistance are stored in kilograms. `app_user.weight_unit` controls conversion for input and display. Theme preference is stored per user as `LIGHT`, `DARK`, or `SYSTEM`.
 
 ## Migration naming
 

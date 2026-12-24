@@ -20,14 +20,25 @@ data class CompletedWorkout(
     val elapsedSeconds: Int,
     val sets: Int = 0,
     val volume: BigDecimal = BigDecimal.ZERO,
-    val durationLabel: String = ""
-)
+    val durationLabel: String = "",
+    val activities: Int = 0
+) {
+    val entryLabel: String get() = buildList {
+        if (sets > 0 || activities == 0) add(if (sets == 1) "1 set" else "$sets sets")
+        if (activities > 0) add(if (activities == 1) "1 activity" else "$activities activities")
+    }.joinToString(" · ")
+}
 
 data class WorkoutStats(val sessions: Long, val volume: BigDecimal)
 
 data class VolumeTrend(val title: String, val completedAt: Timestamp, val volume: BigDecimal, val barHeight: Double = 0.0)
 
-data class ExerciseRecord(val name: String, val maxReps: Int, val maxWeight: BigDecimal, val displayWeight: BigDecimal, val weightUnit: String)
+data class ExerciseRecord(
+    val name: String, val tracking: Tracking, val reps: Int?, val load: BigDecimal?, val band: String?,
+    val seconds: Int?, val distance: BigDecimal?, val pace: BigDecimal?
+)
+
+data class PersonalBest(val name: String, val description: String, val best: String)
 
 data class OverviewPage(
     val calendar: WorkoutCalendarView,
@@ -42,7 +53,7 @@ data class OverviewPage(
 data class HistoryPage(
     val calendar: WorkoutCalendarView,
     val history: List<CompletedWorkout>,
-    val records: List<ExerciseRecord>,
+    val records: List<PersonalBest>,
     val routines: List<RoutineSummary>,
     val routineDays: List<RoutineDaySummary>
 )

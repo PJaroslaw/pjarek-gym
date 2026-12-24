@@ -1,10 +1,10 @@
 package com.pjarek.gym.service
 
 import com.pjarek.gym.model.PastExercise
-import com.pjarek.gym.model.PastSet
 import com.pjarek.gym.model.PastWorkout
-import com.pjarek.gym.model.RecordedSet
-import com.pjarek.gym.model.WeightUnits
+import com.pjarek.gym.model.SetInput
+import com.pjarek.gym.model.Tracking
+import com.pjarek.gym.model.clockLabel
 import com.pjarek.gym.repository.RoutineRepository
 import com.pjarek.gym.repository.WorkoutRepository
 import java.time.Instant
@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class PastWorkoutService(
     private val workoutRepository: WorkoutRepository,
+    private val trackingService: TrackingService,
     private val routineRepository: RoutineRepository,
     private val accountService: AccountService,
     private val userAccess: UserAccess
@@ -36,11 +37,13 @@ class PastWorkoutService(
             routineRepository.dayItems(dayId).forEach { item ->
                 entry.exercises.add(PastExercise(
                     item["id"] as UUID, item["exercise_id"] as Long, item["exercise_name"] as String,
-                    MutableList(item["planned_sets"] as Int) { PastSet(item["max_reps"] as Int) }
+                    MutableList(item["planned_sets"] as Int) {
+                        SetInput(reps = item["max_reps"] as Int?, duration = (item["target_seconds"] as Int?)?.let(::clockLabel))
+                    }, Tracking.valueOf(item["tracking"] as String)
                 ))
             }
         }
-        if (entry.exercises.isEmpty()) entry.exercises.add(PastExercise(sets = mutableListOf(PastSet())))
+        if (entry.exercises.isEmpty()) entry.exercises.add(PastExercise(sets = mutableListOf(SetInput())))
         return entry
     }
 
@@ -59,18 +62,16 @@ class PastWorkoutService(
             val exerciseId = requireNotNull(exercise.exerciseId) { "Choose an exercise from the library." }
             val planned = exercise.routineItemId
             val item = if (planned == null) {
-                workoutRepository.addExercise(workout, exerciseId)
+                val tracking = exercise.tracking ?: trackingService.default(owner, exerciseId)
+                workoutRepository.addExercise(workout, exerciseId, tracking)
             } else {
                 workoutRepository.addPlannedExercise(workout, planned, exerciseId, index + 1)
             }
             requireNotNull(item) { "An exercise is no longer available. Remove it or choose another." }
+            val tracking = exercise.tracking ?: workoutRepository.itemTracking(workout, item)
+            if (planned != null) require(workoutRepository.changeTracking(workout, item, tracking) == 1)
             require(exercise.sets.isNotEmpty()) { "Enter at least one set for each exercise." }
-            val sets = exercise.sets.map { set ->
-                val reps = requireNotNull(set.reps) { "Enter the reps for each set." }
-                val weight = requireNotNull(set.weight) { "Enter the weight for each set." }
-                validateSet(reps, weight, unit)
-                RecordedSet(reps, WeightUnits.toKilograms(weight, unit))
-            }
+            val sets = exercise.sets.map { it.record(tracking, unit) }
             workoutRepository.insertPastSets(item, sets, end.toInstant())
         }
         return end.toLocalDate()

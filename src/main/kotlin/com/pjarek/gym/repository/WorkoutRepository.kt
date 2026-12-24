@@ -1,6 +1,7 @@
 package com.pjarek.gym.repository
 
 import com.pjarek.gym.model.RecordedSet
+import com.pjarek.gym.model.Tracking
 import java.math.BigDecimal
 import java.sql.Timestamp
 import java.time.Instant
@@ -33,24 +34,28 @@ class WorkoutRepository(private val jdbc: NamedParameterJdbcTemplate) {
     )!!
 
     fun addPlannedExercise(workout: UUID, item: UUID, exercise: Long, position: Int): UUID? = jdbc.query(
-        """INSERT INTO workout_exercise(workout_id,exercise_id,position,instructions_snapshot,planned_sets,min_reps,max_reps,rest_seconds)
-            SELECT w.id,e.id,:position,e.instructions,ri.planned_sets,ri.min_reps,ri.max_reps,ri.rest_seconds
+        """INSERT INTO workout_exercise(workout_id,exercise_id,position,instructions_snapshot,planned_sets,min_reps,max_reps,rest_seconds,tracking,target_seconds)
+            SELECT w.id,e.id,:position,e.instructions,ri.planned_sets,ri.min_reps,ri.max_reps,ri.rest_seconds,ri.tracking,ri.target_seconds
             FROM workout w JOIN routine_item ri ON ri.day_id=w.routine_day_id JOIN exercise e ON e.id=ri.exercise_id
             WHERE w.id=:workout AND ri.id=:item AND e.id=:exercise RETURNING id""",
         mapOf("workout" to workout, "item" to item, "exercise" to exercise, "position" to position),
         { rs, _ -> rs.getObject("id", UUID::class.java) }
     ).firstOrNull()
 
+    private fun setParams(set: RecordedSet) = mapOf(
+        "mode" to set.tracking.name, "reps" to set.reps, "weight" to set.kilograms,
+        "assist" to set.assistanceKg, "band" to set.band, "seconds" to set.seconds, "distance" to set.distance
+    )
+
+    private val insertSql = """INSERT INTO workout_set(workout_exercise_id,set_number,tracking,reps,weight,
+        assistance_kg,band,duration_seconds,distance_km,completed_at)
+        VALUES (:item,:number,:mode,:reps,:weight,:assist,:band,:seconds,:distance,coalesce(:completedAt,now()))"""
+
     fun insertPastSets(itemId: UUID, sets: List<RecordedSet>, end: Instant) {
         val completedAt = Timestamp.from(end)
-        jdbc.batchUpdate(
-            """INSERT INTO workout_set(workout_exercise_id,set_number,reps,weight,completed_at)
-                VALUES (:item,:number,:reps,:weight,:completedAt)""",
-            sets.mapIndexed { index, set ->
-                mapOf("item" to itemId, "number" to index + 1, "reps" to set.reps,
-                    "weight" to set.kilograms, "completedAt" to completedAt)
-            }.toTypedArray()
-        )
+        jdbc.batchUpdate(insertSql, sets.mapIndexed { index, set ->
+            setParams(set) + mapOf("item" to itemId, "number" to index + 1, "completedAt" to completedAt)
+        }.toTypedArray())
     }
 
     fun createFromRoutine(owner: UUID, dayId: UUID, title: String): UUID {
@@ -59,18 +64,13 @@ class WorkoutRepository(private val jdbc: NamedParameterJdbcTemplate) {
             mapOf("owner" to owner, "dayId" to dayId, "title" to title), UUID::class.java
         )!!
         jdbc.update(
-            """INSERT INTO workout_exercise(workout_id,exercise_id,position,instructions_snapshot,planned_sets,min_reps,max_reps,rest_seconds)
-                SELECT :workout,ri.exercise_id,ri.position,e.instructions,ri.planned_sets,ri.min_reps,ri.max_reps,ri.rest_seconds
+            """INSERT INTO workout_exercise(workout_id,exercise_id,position,instructions_snapshot,planned_sets,min_reps,max_reps,rest_seconds,tracking,target_seconds)
+                SELECT :workout,ri.exercise_id,ri.position,e.instructions,ri.planned_sets,ri.min_reps,ri.max_reps,ri.rest_seconds,ri.tracking,ri.target_seconds
                 FROM routine_item ri JOIN exercise e ON e.id=ri.exercise_id WHERE ri.day_id=:dayId ORDER BY ri.position""",
             mapOf("workout" to workout, "dayId" to dayId)
         )
         return workout
     }
-
-    fun addInitialExercise(workout: UUID, exerciseId: Long): UUID? = jdbc.query(
-        "INSERT INTO workout_exercise(workout_id,exercise_id,position,instructions_snapshot) SELECT :workout,id,1,instructions FROM exercise WHERE id=:exerciseId AND active=TRUE RETURNING id",
-        mapOf("workout" to workout, "exerciseId" to exerciseId), { rs, _ -> rs.getObject("id", UUID::class.java) }
-    ).firstOrNull()
 
     fun find(id: UUID): Map<String, Any?> = jdbc.query(
         """SELECT *,CASE WHEN status='IN_PROGRESS' THEN elapsed_seconds + floor(extract(epoch FROM (now()-active_since)))::INTEGER
@@ -99,7 +99,7 @@ class WorkoutRepository(private val jdbc: NamedParameterJdbcTemplate) {
     )
 
     fun previousSets(owner: UUID, exerciseId: Long): List<Map<String, Any?>> = jdbc.query(
-        """SELECT s.set_number,s.reps,s.weight,w.title,w.completed_at
+        """SELECT s.set_number,s.tracking,s.reps,s.weight,s.assistance_kg,s.band,s.duration_seconds,s.distance_km,w.title,w.completed_at
             FROM workout_set s JOIN workout_exercise we ON we.id=s.workout_exercise_id
             JOIN workout w ON w.id=we.workout_id
             WHERE w.owner_id=:owner AND w.status='COMPLETED' AND we.exercise_id=:exerciseId
@@ -111,34 +111,39 @@ class WorkoutRepository(private val jdbc: NamedParameterJdbcTemplate) {
         mapOf("owner" to owner, "exerciseId" to exerciseId), rows
     )
 
-    fun addExercise(id: UUID, exerciseId: Long): UUID? {
+    fun addExercise(id: UUID, exerciseId: Long, tracking: Tracking): UUID? {
         val position = jdbc.queryForObject(
             "SELECT coalesce(max(position),0)+1 FROM workout_exercise WHERE workout_id=:id", mapOf("id" to id), Int::class.java
         )!!
         return jdbc.query(
-            "INSERT INTO workout_exercise(workout_id,exercise_id,position,instructions_snapshot) SELECT :id,id,:position,instructions FROM exercise WHERE id=:exerciseId AND active=TRUE RETURNING id",
-            mapOf("id" to id, "position" to position, "exerciseId" to exerciseId), { rs, _ -> rs.getObject("id", UUID::class.java) }
+            """INSERT INTO workout_exercise(workout_id,exercise_id,position,instructions_snapshot,tracking,min_reps,max_reps)
+                SELECT :id,id,:position,instructions,:tracking,NULL,NULL FROM exercise WHERE id=:exerciseId AND active=TRUE RETURNING id""",
+            mapOf("id" to id, "position" to position, "exerciseId" to exerciseId, "tracking" to tracking.name), { rs, _ -> rs.getObject("id", UUID::class.java) }
         ).firstOrNull()
     }
 
-    fun containsItem(id: UUID, itemId: UUID): Boolean = jdbc.queryForObject(
-        "SELECT count(*) FROM workout_exercise WHERE id=:itemId AND workout_id=:id", mapOf("itemId" to itemId, "id" to id), Int::class.java
-    ) == 1
+    fun itemTracking(id: UUID, itemId: UUID): Tracking = jdbc.query(
+        "SELECT tracking FROM workout_exercise WHERE id=:item AND workout_id=:id FOR UPDATE",
+        mapOf("item" to itemId, "id" to id), { rs, _ -> Tracking.valueOf(rs.getString("tracking")) }
+    ).firstOrNull() ?: throw IllegalArgumentException("Exercise not found in this workout.")
+
+    fun changeTracking(id: UUID, itemId: UUID, tracking: Tracking): Int = jdbc.update(
+        """UPDATE workout_exercise SET tracking=:tracking WHERE id=:item AND workout_id=:id
+            AND NOT EXISTS (SELECT 1 FROM workout_set WHERE workout_exercise_id=:item)""",
+        mapOf("item" to itemId, "id" to id, "tracking" to tracking.name)
+    )
 
     fun restSeconds(id: UUID, itemId: UUID): Int = jdbc.queryForObject(
         "SELECT rest_seconds FROM workout_exercise WHERE id=:itemId AND workout_id=:id",
         mapOf("itemId" to itemId, "id" to id), Int::class.java
     )!!
 
-    fun insertSet(itemId: UUID, reps: Int, weight: BigDecimal) {
+    fun insertSet(itemId: UUID, set: RecordedSet) {
         val setNumber = jdbc.queryForObject(
             "SELECT coalesce(max(set_number),0)+1 FROM workout_set WHERE workout_exercise_id=:itemId",
             mapOf("itemId" to itemId), Int::class.java
         )!!
-        jdbc.update(
-            "INSERT INTO workout_set(workout_exercise_id,set_number,reps,weight) VALUES (:itemId,:setNumber,:reps,:weight)",
-            mapOf("itemId" to itemId, "setNumber" to setNumber, "reps" to reps, "weight" to weight)
-        )
+        jdbc.update(insertSql, setParams(set) + mapOf("item" to itemId, "number" to setNumber, "completedAt" to null))
     }
 
     fun setItem(id: UUID, setId: UUID): UUID? = jdbc.query(
@@ -146,9 +151,10 @@ class WorkoutRepository(private val jdbc: NamedParameterJdbcTemplate) {
         mapOf("setId" to setId, "id" to id), { rs, _ -> rs.getObject("id", UUID::class.java) }
     ).firstOrNull()
 
-    fun editSet(setId: UUID, reps: Int, weight: BigDecimal) {
-        jdbc.update("UPDATE workout_set SET reps=:reps,weight=:weight WHERE id=:setId",
-            mapOf("setId" to setId, "reps" to reps, "weight" to weight))
+    fun editSet(setId: UUID, set: RecordedSet) {
+        jdbc.update("""UPDATE workout_set SET tracking=:mode,reps=:reps,weight=:weight,
+            assistance_kg=:assist,band=:band,duration_seconds=:seconds,distance_km=:distance WHERE id=:setId""",
+            setParams(set) + ("setId" to setId))
     }
 
     fun deleteSet(setId: UUID, itemId: UUID) {

@@ -21,11 +21,7 @@
       <div class="empty compact" th:if="${#lists.isEmpty(items.?[day_id == #vars.d.id])}">No exercises planned.</div>
       <div class="admin-inspect-exercise" th:each="i:${items}" th:if="${i.day_id == d.id}">
         <strong th:text="${i.exercise_name}">Exercise</strong>
-        <small
-          th:text="${i.planned_sets} + ' sets · ' + ${i.min_reps} + '–' + ${i.max_reps} + ' reps · ' + ${i.rest_seconds} + 's rest'"
-        >
-          Plan
-        </small>
+        <small th:text="${i.planLabel + (i.tracking == 'CARDIO' ? '' : ' · ' + i.rest_seconds + 's rest')}">Plan</small>
       </div>
     </article>
   </section>

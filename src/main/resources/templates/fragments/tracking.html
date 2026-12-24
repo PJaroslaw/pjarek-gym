@@ -1,0 +1,138 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+  <body>
+    <label th:fragment="selector(field, selected)">
+      Tracking
+      <select data-tracking th:name="${field}">
+        <option
+          th:each="type : ${trackingOptions}"
+          th:value="${type.name()}"
+          th:selected="${type.name() == selected}"
+          th:text="${type.label}"
+        ></option>
+      </select>
+    </label>
+
+    <div th:fragment="plan(item)" class="plan-fields">
+      <label th:replace="~{fragments/tracking :: selector('tracking', ${item?.tracking})}"></label>
+      <button
+        th:if="${item != null and item.suggestion != item.tracking}"
+        class="button secondary small"
+        type="button"
+        th:attr="data-use-suggestion=${item.suggestion}"
+        th:text="|Use suggested tracking · ${item.suggestionLabel}|"
+      >
+        Use suggestion
+      </button>
+      <div class="three-inputs rep-range-inputs">
+        <label data-plan="sets">
+          Sets
+          <input type="number" name="sets" min="1" max="20" th:value="${item?.planned_sets ?: 3}" required />
+        </label>
+        <label data-plan="reps">
+          Min reps
+          <input type="number" name="minReps" min="1" max="1000" th:value="${item?.min_reps ?: 8}" required />
+        </label>
+        <label data-plan="reps">
+          Max reps
+          <input type="number" name="maxReps" min="1" max="1000" th:value="${item?.max_reps ?: 12}" required />
+        </label>
+        <label data-plan="time" hidden>
+          Target (m:ss)
+          <input name="target" placeholder="1:00" th:value="${item?.targetLabel}" disabled required />
+        </label>
+        <label data-plan="sets">
+          Rest sec
+          <input type="number" name="rest" min="0" max="900" th:value="${item?.rest_seconds ?: 90}" required />
+        </label>
+      </div>
+    </div>
+
+    <div
+      th:fragment="fields(prefix, type, data, dynamic)"
+      class="measurement-fields"
+      th:with="body=${type == 'BODYWEIGHT' or type == 'ADDED' or type == 'ASSISTED' or type == 'BAND'},mode=${data.mode?.name() ?: type},step=${weightUnit == 'LB' ? '0.25' : '0.01'}"
+      th:attr="data-measurements=${type}"
+    >
+      <label th:if="${dynamic or body}" data-for="BODYWEIGHT ADDED ASSISTED BAND">
+        Mode
+        <select th:name="|${prefix}mode|" data-mode>
+          <option
+            th:each="choice:${trackingOptions}"
+            th:if="${choice.bodyweight}"
+            th:value="${choice.name()}"
+            th:selected="${choice.name() == mode}"
+            th:text="${choice.label}"
+          ></option>
+        </select>
+      </label>
+      <label th:if="${dynamic or body or type == 'WEIGHTED'}" data-for="WEIGHTED BODYWEIGHT ADDED ASSISTED BAND">
+        Reps
+        <input
+          type="number"
+          th:name="|${prefix}reps|"
+          min="0"
+          max="1000"
+          inputmode="numeric"
+          required
+          th:value="${data.reps}"
+        />
+      </label>
+      <label th:if="${dynamic or body or type == 'WEIGHTED'}" data-for="WEIGHTED ADDED">
+        <span class="field-label" th:text="|Weight (${weightUnit})|">Weight</span>
+        <input
+          type="number"
+          th:name="|${prefix}weight|"
+          min="0"
+          max="2000"
+          inputmode="decimal"
+          required
+          th:step="${step}"
+          th:value="${data.weight}"
+        />
+      </label>
+      <label th:if="${dynamic or body}" data-for="ASSISTED">
+        <span th:text="|Assistance (${weightUnit})|">Assistance</span>
+        <input
+          type="number"
+          th:name="|${prefix}assistance|"
+          th:min="${step}"
+          max="2000"
+          th:step="${step}"
+          th:value="${data.assistance}"
+          required
+          inputmode="decimal"
+        />
+      </label>
+      <label th:if="${dynamic or body}" data-for="BAND">
+        Band label or resistance
+        <input
+          type="text"
+          th:name="|${prefix}band|"
+          maxlength="80"
+          placeholder="Green band"
+          th:value="${data.band}"
+          required
+        />
+      </label>
+      <label th:if="${dynamic or type == 'TIMED' or type == 'CARDIO'}" data-for="TIMED CARDIO">
+        Duration (m:ss)
+        <input th:name="|${prefix}duration|" placeholder="1:00" th:value="${data.duration}" required data-duration />
+      </label>
+      <label th:if="${dynamic or type == 'CARDIO'}" data-for="CARDIO">
+        Distance (km, optional)
+        <input
+          type="number"
+          th:name="|${prefix}distance|"
+          min="0.001"
+          step="0.001"
+          max="999999.999"
+          inputmode="decimal"
+          th:value="${data.distance}"
+          data-distance
+        />
+        <output data-pace></output>
+      </label>
+    </div>
+  </body>
+</html>

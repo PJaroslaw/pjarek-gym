@@ -17,6 +17,22 @@
       </div>
       <h2>How to do it</h2>
       <p class="instructions" th:text="${exercise.instructions}">Instruction</p>
+      <form class="tracking-preference" method="post" th:action="@{/exercise/{id}/tracking(id=${exercise.id})}">
+        <label>
+          My default tracking
+          <select name="tracking">
+            <option value="" th:text="|Library default · ${libraryTracking.label}|">Library default</option>
+            <option
+              th:each="t:${trackingOptions}"
+              th:text="${t.label}"
+              th:value="${t.name()}"
+              th:selected="${preference == t.name()}"
+            ></option>
+          </select>
+        </label>
+        <button class="button secondary">Save preference</button>
+        <small>Applies to new plans and ad hoc exercises. Saved plans stay unchanged.</small>
+      </form>
       <form method="post" action="/workouts/ad-hoc">
         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
         <input type="hidden" name="exerciseId" th:value="${exercise.id}" />

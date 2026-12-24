@@ -1,6 +1,8 @@
 package com.pjarek.gym.repository
 
 import com.pjarek.gym.model.CatalogExercise
+import com.pjarek.gym.model.Tracking
+import java.util.UUID
 import org.springframework.jdbc.core.ColumnMapRowMapper
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Repository
@@ -45,6 +47,26 @@ class ExerciseRepository(private val jdbc: NamedParameterJdbcTemplate) {
         "SELECT count(*) FROM exercise WHERE id=:id AND active=TRUE", mapOf("id" to id), Int::class.java
     ) == 1
 
+    fun preferences(owner: UUID): Map<Long, Tracking> = jdbc.query(
+        "SELECT exercise_id,tracking FROM exercise_preference WHERE owner_id=:owner", mapOf("owner" to owner),
+        { rs, _ -> rs.getLong("exercise_id") to Tracking.valueOf(rs.getString("tracking")) }
+    ).toMap()
+
+    fun preference(owner: UUID, exercise: Long): Tracking? = jdbc.query(
+        "SELECT tracking FROM exercise_preference WHERE owner_id=:owner AND exercise_id=:exercise",
+        mapOf("owner" to owner, "exercise" to exercise), { rs, _ -> Tracking.valueOf(rs.getString("tracking")) }
+    ).firstOrNull()
+
+    fun savePreference(owner: UUID, exercise: Long, tracking: Tracking?) {
+        val params = mapOf("owner" to owner, "exercise" to exercise, "tracking" to tracking?.name)
+        if (tracking == null) {
+            jdbc.update("DELETE FROM exercise_preference WHERE owner_id=:owner AND exercise_id=:exercise", params)
+        } else {
+            jdbc.update("""INSERT INTO exercise_preference(owner_id,exercise_id,tracking) VALUES (:owner,:exercise,:tracking)
+                ON CONFLICT(owner_id,exercise_id) DO UPDATE SET tracking=excluded.tracking""", params)
+        }
+    }
+
     fun activeNames(): List<Map<String, Any?>> = jdbc.query(
         "SELECT id,name FROM exercise WHERE active=TRUE ORDER BY name", emptyMap<String, Any>(), rows
     )
@@ -55,7 +77,7 @@ class ExerciseRepository(private val jdbc: NamedParameterJdbcTemplate) {
     )
 
     fun searchPicker(query: String, terms: List<String>): List<Map<String, Any?>> =
-        search(query, terms, listOf("e.name"), "e.id,e.name", 100)
+        search(query, terms, listOf("e.name"), "e.id,e.name,e.category,e.equipment", 100)
 
     fun searchLibrary(query: String, terms: List<String>): List<Map<String, Any?>> =
         search(query, terms, listOf("e.name", "e.primary_muscles", "e.equipment"),
