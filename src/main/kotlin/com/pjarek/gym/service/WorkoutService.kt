@@ -67,13 +67,27 @@ class WorkoutService(
     }
 
     @Transactional
-    fun changeTracking(id: UUID, owner: UUID, itemId: UUID, tracking: Tracking) {
+    fun replaceExercise(id: UUID, owner: UUID, itemId: UUID, currentExerciseId: Long, exerciseId: Long) {
         userAccess.ownedWorkout(id, owner)
         userAccess.requireActive(id)
-        workoutRepository.itemTracking(id, itemId)
+        require(currentExerciseId != exerciseId) { "Choose a different exercise." }
+        val current = workoutRepository.itemTracking(id, itemId, currentExerciseId)
+        val replacement = trackingService.default(owner, exerciseId)
+        val keepPlan = current == replacement || (!current.timed && !replacement.timed)
+        require(workoutRepository.replaceExercise(id, itemId, exerciseId, replacement, keepPlan) == 1) {
+            "Replace the exercise before logging sets."
+        }
+    }
+
+    @Transactional
+    fun changeTracking(id: UUID, owner: UUID, itemId: UUID, tracking: Tracking, currentExerciseId: Long?) {
+        userAccess.ownedWorkout(id, owner)
+        userAccess.requireActive(id)
+        workoutRepository.itemTracking(id, itemId, currentExerciseId)
         require(workoutRepository.changeTracking(id, itemId, tracking) == 1) { "Change tracking before logging sets." }
     }
 
+    @Transactional
     fun addExercise(id: UUID, owner: UUID, exerciseId: Long): UUID {
         userAccess.ownedWorkout(id, owner); userAccess.requireActive(id)
         return workoutRepository.addExercise(id, exerciseId, trackingService.default(owner, exerciseId))
@@ -81,10 +95,10 @@ class WorkoutService(
     }
 
     @Transactional
-    fun logSet(id: UUID, owner: UUID, itemId: UUID, input: SetInput): LoggedSet {
+    fun logSet(id: UUID, owner: UUID, itemId: UUID, input: SetInput, currentExerciseId: Long?): LoggedSet {
         userAccess.ownedWorkout(id, owner); userAccess.requireActive(id)
         val unit = accountService.account(owner).weightUnit
-        val tracking = workoutRepository.itemTracking(id, itemId)
+        val tracking = workoutRepository.itemTracking(id, itemId, currentExerciseId)
         val restSeconds = if (tracking == Tracking.CARDIO) 0 else workoutRepository.restSeconds(id, itemId)
         workoutRepository.insertSet(itemId, input.record(tracking, unit))
         return LoggedSet(itemId, restSeconds, Instant.now().toEpochMilli())

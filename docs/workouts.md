@@ -30,6 +30,14 @@ A routine contains named days, and each day contains ordered exercises. Each exe
 
 Users can also start an ad hoc workout. Starting one from an exercise detail page places that exercise into the new workout and selects it immediately. In an empty ad hoc workout, search is ready below the workout clock. During any active workout, use **＋ Add exercise** at the top or scroll to **Add an exercise** after the current movement. Type at least two characters of the name, choose a match and select **＋ Add**. Editing the search text clears the choice. The new exercise opens immediately with its default tracking. Search is unavailable while paused or after completion.
 
+## Replacing an exercise
+
+In an active routine or ad hoc workout, open **Replace exercise** below the movement name. Search for another exercise, choose a result and tap **Replace**. The picker excludes the current exercise. The replacement opens in the same position with its own instructions, previous performance and personal or library tracking default. The workout clock, other exercises and saved routine stay unchanged.
+
+A swap between two rep-based exercises keeps the set count, rep range and rest. A timed hold can pass its targets to another timed hold, and cardio can pass its duration to another cardio exercise. Switching between these categories clears the plan for that exercise in this session. Enter the new values as you train.
+
+Replacement is available only while the exercise has no logged sets or activities. Once you have logged one, use **＋ Add exercise** to continue with a different movement while preserving your results. If another tab has replaced the exercise, refresh before logging more sets.
+
 ## Logging and progression
 
 The entry form starts with the plan's maximum reps or target duration. Weighted exercises start at zero if there is no previous load. Loads, machine assistance and band labels carry over from the latest matching mode in this workout or the last completed workout for that exercise. KG or LB controls load and assistance input and display.

@@ -23,6 +23,8 @@ Completed workout calendar lookups use the partial `workout_owner_completed_idx`
 
 A routine item stores its tracking mode, planned set count, rest duration and either a rep range or a target in seconds. Cardio uses one planned activity with zero rest. A workout exercise copies these values and can override tracking before the first entry. A workout exercise also stores the instructions used for that session. These snapshots preserve context if the exercise catalog or routine changes later.
 
+Replacing an exercise updates the existing `workout_exercise` row in the active session. It keeps its UUID and position, updates the catalog reference, instructions and tracking, and resets incompatible plan targets. The transaction locks the workout and its exercise before checking for logged sets. The saved routine and other workouts keep their original exercise references.
+
 A past workout is inserted as `COMPLETED` with `active_since` null. The supplied finish time determines `completed_at`, and subtracting the supplied duration in seconds gives `started_at`. Each set uses the same finish time because the form does not collect individual set times. The workout, exercise snapshots, and sets are saved in one transaction without pause or resume events.
 
 ## Canonical values

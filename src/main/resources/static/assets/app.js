@@ -135,6 +135,7 @@ const initExercisePicker = (picker) => {
   const search = picker.querySelector('.exercise-picker-search');
   const selected = picker.querySelector('input[type="hidden"]');
   const results = picker.querySelector('.exercise-picker-results');
+  const currentExerciseId = search.form?.elements.namedItem('currentExerciseId')?.value;
   let debounce;
   let activeRequest;
 
@@ -155,7 +156,7 @@ const initExercisePicker = (picker) => {
         signal: activeRequest.signal,
       });
       if (!response.ok) throw new Error('Exercise search failed');
-      const exercises = await response.json();
+      const exercises = (await response.json()).filter((exercise) => String(exercise.id) !== currentExerciseId);
       if (search.value.trim() !== query) return;
       results.replaceChildren();
       if (!exercises.length) {

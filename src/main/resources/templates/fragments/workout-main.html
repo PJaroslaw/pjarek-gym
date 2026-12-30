@@ -148,16 +148,27 @@
       </div>
     </div>
 
-    <form
-      class="session-tracking"
-      th:if="${workout.status == 'IN_PROGRESS' and #lists.isEmpty(sets)}"
-      method="post"
-      th:action="@{/workouts/{id}/tracking(id=${workout.id})}"
-    >
-      <input type="hidden" name="itemId" th:value="${currentItem.id}" />
-      <label th:replace="~{fragments/tracking :: selector('tracking', ${currentItem.tracking})}"></label>
-      <button class="button secondary small">Apply to this session</button>
-    </form>
+    <th:block th:if="${workout.status == 'IN_PROGRESS' and #lists.isEmpty(sets)}">
+      <details class="replace-exercise">
+        <summary>Replace exercise</summary>
+        <p>Only this workout will change. Switching between reps, timed holds and cardio clears the planned targets.</p>
+        <form
+          class="workout-picker"
+          method="post"
+          th:action="@{/workouts/{id}/exercises/{itemId}/replace(id=${workout.id},itemId=${currentItem.id})}"
+        >
+          <input type="hidden" name="currentExerciseId" th:value="${currentItem.exercise_id}" />
+          <div th:replace="~{fragments/exercise-picker :: picker('replacement-search', null, null)}"></div>
+          <button class="button primary">Replace</button>
+        </form>
+      </details>
+      <form class="session-tracking" method="post" th:action="@{/workouts/{id}/tracking(id=${workout.id})}">
+        <input type="hidden" name="itemId" th:value="${currentItem.id}" />
+        <input type="hidden" name="currentExerciseId" th:value="${currentItem.exercise_id}" />
+        <label th:replace="~{fragments/tracking :: selector('tracking', ${currentItem.tracking})}"></label>
+        <button class="button secondary small">Apply to this session</button>
+      </form>
+    </th:block>
     <details class="exercise-instructions">
       <summary>Show exercise notes and image</summary>
       <div class="instruction-box">
@@ -248,6 +259,7 @@
       th:if="${workout.status == 'IN_PROGRESS'}"
     >
       <input type="hidden" name="itemId" th:value="${currentItem.id}" />
+      <input type="hidden" name="currentExerciseId" th:value="${currentItem.exercise_id}" />
       <div th:replace="~{fragments/tracking :: fields('', ${currentItem.tracking}, ${nextSet}, false)}"></div>
       <div class="hold-timer" th:if="${currentItem.tracking == 'TIMED'}" data-hold-timer>
         <button type="button" class="button secondary" data-start-hold>Start countdown</button>
@@ -292,7 +304,7 @@
 
   <section class="panel add-workout-exercise" th:if="${workout.status == 'IN_PROGRESS'}">
     <h2>Add an exercise</h2>
-    <form method="post" th:action="@{/workouts/{id}/exercises(id=${workout.id})}">
+    <form class="workout-picker" method="post" th:action="@{/workouts/{id}/exercises(id=${workout.id})}">
       <div th:replace="~{fragments/exercise-picker :: picker('workout-search', null, null)}"></div>
       <button class="button secondary">＋ Add</button>
     </form>

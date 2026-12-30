@@ -18,8 +18,8 @@ class WorkoutRepository(private val jdbc: NamedParameterJdbcTemplate) {
         "SELECT count(*) FROM workout WHERE id=:id AND owner_id=:owner", mapOf("id" to id, "owner" to owner), Int::class.java
     ) == 1
 
-    fun status(id: UUID): String? = jdbc.query(
-        "SELECT status FROM workout WHERE id=:id", mapOf("id" to id), { rs, _ -> rs.getString("status") }
+    fun statusForUpdate(id: UUID): String? = jdbc.query(
+        "SELECT status FROM workout WHERE id=:id FOR UPDATE", mapOf("id" to id), { rs, _ -> rs.getString("status") }
     ).firstOrNull()
 
     fun createAdHoc(owner: UUID): UUID = jdbc.queryForObject(
@@ -122,9 +122,25 @@ class WorkoutRepository(private val jdbc: NamedParameterJdbcTemplate) {
         ).firstOrNull()
     }
 
-    fun itemTracking(id: UUID, itemId: UUID): Tracking = jdbc.query(
-        "SELECT tracking FROM workout_exercise WHERE id=:item AND workout_id=:id FOR UPDATE",
-        mapOf("item" to itemId, "id" to id), { rs, _ -> Tracking.valueOf(rs.getString("tracking")) }
+    fun replaceExercise(id: UUID, itemId: UUID, exerciseId: Long, tracking: Tracking, keepPlan: Boolean): Int =
+        jdbc.update(
+            """UPDATE workout_exercise we
+                SET exercise_id=e.id, instructions_snapshot=e.instructions, tracking=:tracking,
+                    planned_sets=CASE WHEN :keepPlan THEN we.planned_sets ELSE 0 END,
+                    min_reps=CASE WHEN :keepPlan THEN we.min_reps END,
+                    max_reps=CASE WHEN :keepPlan THEN we.max_reps END,
+                    target_seconds=CASE WHEN :keepPlan THEN we.target_seconds END,
+                    rest_seconds=CASE WHEN :keepPlan THEN we.rest_seconds ELSE 90 END
+                FROM exercise e
+                WHERE we.workout_id=:id AND we.id=:item AND e.id=:exercise AND e.active
+                  AND NOT EXISTS (SELECT 1 FROM workout_set WHERE workout_exercise_id=we.id)""",
+            mapOf("id" to id, "item" to itemId, "exercise" to exerciseId, "tracking" to tracking.name, "keepPlan" to keepPlan)
+        )
+
+    fun itemTracking(id: UUID, itemId: UUID, currentExerciseId: Long? = null): Tracking = jdbc.query(
+        """SELECT tracking FROM workout_exercise WHERE id=:item AND workout_id=:id
+            AND exercise_id=coalesce(:current,exercise_id) FOR UPDATE""",
+        mapOf("item" to itemId, "id" to id, "current" to currentExerciseId), { rs, _ -> Tracking.valueOf(rs.getString("tracking")) }
     ).firstOrNull() ?: throw IllegalArgumentException("Exercise not found in this workout.")
 
     fun changeTracking(id: UUID, itemId: UUID, tracking: Tracking): Int = jdbc.update(
