@@ -32,11 +32,12 @@ class TrackingIntegrationTest : IntegrationTestSupport() {
 
     @Test
     fun `pullup sets switch modes and only added weight counts toward volume`() {
-        val url = submit("/workouts/ad-hoc", "exerciseId" to exercise("Pullups"))
+        val pullup = exercise("Pullups")
+        val url = submit("/workouts/ad-hoc", "exerciseId" to pullup)
         val workout = url.substringBefore('?')
         val item = url.substringAfter("exercise=")
         fun log(mode: String, vararg values: Pair<String, String>) {
-            submit("$workout/sets", "itemId" to item, "mode" to mode, "reps" to "8", *values)
+            submit("$workout/sets", "itemId" to item, "currentExerciseId" to pullup, "mode" to mode, "reps" to "8", *values)
         }
         log("ADDED", "weight" to "10")
         log("BODYWEIGHT")
@@ -44,7 +45,7 @@ class TrackingIntegrationTest : IntegrationTestSupport() {
         log("ASSISTED", "assistance" to "15")
         log("BAND", "band" to "Green")
         log("TIMED", "duration" to "30")
-        submit("$workout/tracking", "itemId" to item, "tracking" to "TIMED")
+        submit("$workout/tracking", "itemId" to item, "currentExerciseId" to pullup, "tracking" to "TIMED")
         val itemId = UUID.fromString(item)
         assertEquals("BODYWEIGHT", jdbc.queryForObject("SELECT tracking FROM workout_exercise WHERE id=?", String::class.java, itemId))
         assertEquals(5, jdbc.queryForObject("SELECT count(*) FROM workout_set WHERE workout_exercise_id=?", Int::class.java, itemId))
@@ -85,9 +86,10 @@ class TrackingIntegrationTest : IntegrationTestSupport() {
         val workout = submit("$routine/days/$day/start")
         val item = jdbc.queryForObject("SELECT id FROM workout_exercise WHERE workout_id=?", UUID::class.java, UUID.fromString(workout.substringAfterLast('/')))!!
         assertTrue(page(workout).contains("data-measurements=\"ADDED\""))
-        mockMvc.perform(post("$workout/tracking").param("itemId", item.toString()).param("tracking", "BAND")
+        mockMvc.perform(post("$workout/tracking").param("itemId", item.toString())
+            .param("currentExerciseId", pullup).param("tracking", "BAND")
             .with(other).with(csrf())).andExpect(status().isForbidden)
-        submit("$workout/tracking", "itemId" to item.toString(), "tracking" to "BODYWEIGHT")
+        submit("$workout/tracking", "itemId" to item.toString(), "currentExerciseId" to pullup, "tracking" to "BODYWEIGHT")
         assertTrue(page(workout).contains("data-measurements=\"BODYWEIGHT\""))
         assertEquals("ADDED", jdbc.queryForObject("SELECT tracking FROM routine_item WHERE day_id=?", String::class.java, day))
         assertEquals("ASSISTED", jdbc.queryForObject("SELECT tracking FROM exercise_preference WHERE owner_id=?", String::class.java, owner))
@@ -110,8 +112,9 @@ class TrackingIntegrationTest : IntegrationTestSupport() {
         val workoutId = UUID.fromString(workout.substringAfterLast('/'))
         val ids = jdbc.queryForList("SELECT id FROM workout_exercise WHERE workout_id=? ORDER BY position", UUID::class.java, workoutId)
         assertTrue(page(workout).contains("Start countdown"))
-        submit("$workout/sets", "itemId" to ids[0].toString(), "duration" to "50")
-        val run = submit("$workout/sets", "itemId" to ids[1].toString(), "duration" to "25:00", "distance" to "4.5")
+        submit("$workout/sets", "itemId" to ids[0].toString(), "currentExerciseId" to exercise("Plank"), "duration" to "50")
+        val run = submit("$workout/sets", "itemId" to ids[1].toString(), "currentExerciseId" to exercise("Running, Treadmill"),
+            "duration" to "25:00", "distance" to "4.5")
         assertFalse(run.contains("restSeconds"))
         assertTrue(page(run).contains("5:33 /km"))
         submit("$workout/finish")

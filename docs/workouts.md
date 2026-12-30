@@ -36,7 +36,7 @@ In an active routine or ad hoc workout, open **Replace exercise** below the move
 
 A swap between two rep-based exercises keeps the set count, rep range and rest. A timed hold can pass its targets to another timed hold, and cardio can pass its duration to another cardio exercise. Switching between these categories clears the plan for that exercise in this session. Enter the new values as you train.
 
-Replacement is available only while the exercise has no logged sets or activities. Once you have logged one, use **＋ Add exercise** to continue with a different movement while preserving your results. If another tab has replaced the exercise, refresh before logging more sets.
+Replacement is available only while the exercise has no logged sets or activities. Once you have logged one, use **＋ Add exercise** to continue with a different movement while preserving your results. If another tab replaces the exercise or a deployment leaves an older form open, refresh the workout before logging a set or changing tracking. The app rejects submissions with a missing or mismatched exercise ID.
 
 ## Logging and progression
 

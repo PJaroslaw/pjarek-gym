@@ -137,9 +137,9 @@ class WorkoutRepository(private val jdbc: NamedParameterJdbcTemplate) {
             mapOf("id" to id, "item" to itemId, "exercise" to exerciseId, "tracking" to tracking.name, "keepPlan" to keepPlan)
         )
 
-    fun itemTracking(id: UUID, itemId: UUID, currentExerciseId: Long? = null): Tracking = jdbc.query(
+    fun itemTracking(id: UUID, itemId: UUID, currentExerciseId: Long): Tracking = jdbc.query(
         """SELECT tracking FROM workout_exercise WHERE id=:item AND workout_id=:id
-            AND exercise_id=coalesce(:current,exercise_id) FOR UPDATE""",
+            AND exercise_id=:current FOR UPDATE""",
         mapOf("item" to itemId, "id" to id, "current" to currentExerciseId), { rs, _ -> Tracking.valueOf(rs.getString("tracking")) }
     ).firstOrNull() ?: throw IllegalArgumentException("Exercise not found in this workout.")
 
@@ -162,10 +162,12 @@ class WorkoutRepository(private val jdbc: NamedParameterJdbcTemplate) {
         jdbc.update(insertSql, setParams(set) + mapOf("item" to itemId, "number" to setNumber, "completedAt" to null))
     }
 
-    fun setItem(id: UUID, setId: UUID): UUID? = jdbc.query(
-        "SELECT we.id FROM workout_set s JOIN workout_exercise we ON we.id=s.workout_exercise_id WHERE s.id=:setId AND we.workout_id=:id",
-        mapOf("setId" to setId, "id" to id), { rs, _ -> rs.getObject("id", UUID::class.java) }
-    ).firstOrNull()
+    fun setItem(id: UUID, setId: UUID): Pair<UUID, Tracking> = jdbc.query(
+        """SELECT we.id, we.tracking FROM workout_set s JOIN workout_exercise we ON we.id=s.workout_exercise_id
+            WHERE s.id=:setId AND we.workout_id=:id FOR UPDATE OF we""",
+        mapOf("setId" to setId, "id" to id),
+        { rs, _ -> rs.getObject("id", UUID::class.java) to Tracking.valueOf(rs.getString("tracking")) }
+    ).firstOrNull() ?: throw IllegalArgumentException("Set not found in this workout.")
 
     fun editSet(setId: UUID, set: RecordedSet) {
         jdbc.update("""UPDATE workout_set SET tracking=:mode,reps=:reps,weight=:weight,

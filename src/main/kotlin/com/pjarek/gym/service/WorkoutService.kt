@@ -80,7 +80,7 @@ class WorkoutService(
     }
 
     @Transactional
-    fun changeTracking(id: UUID, owner: UUID, itemId: UUID, tracking: Tracking, currentExerciseId: Long?) {
+    fun changeTracking(id: UUID, owner: UUID, itemId: UUID, tracking: Tracking, currentExerciseId: Long) {
         userAccess.ownedWorkout(id, owner)
         userAccess.requireActive(id)
         workoutRepository.itemTracking(id, itemId, currentExerciseId)
@@ -95,7 +95,7 @@ class WorkoutService(
     }
 
     @Transactional
-    fun logSet(id: UUID, owner: UUID, itemId: UUID, input: SetInput, currentExerciseId: Long?): LoggedSet {
+    fun logSet(id: UUID, owner: UUID, itemId: UUID, input: SetInput, currentExerciseId: Long): LoggedSet {
         userAccess.ownedWorkout(id, owner); userAccess.requireActive(id)
         val unit = accountService.account(owner).weightUnit
         val tracking = workoutRepository.itemTracking(id, itemId, currentExerciseId)
@@ -108,15 +108,15 @@ class WorkoutService(
     fun editSet(id: UUID, owner: UUID, setId: UUID, input: SetInput): UUID {
         userAccess.ownedWorkout(id, owner); userAccess.requireActive(id)
         val unit = accountService.account(owner).weightUnit
-        val itemId = workoutRepository.setItem(id, setId) ?: throw IllegalArgumentException("Set not found in this workout.")
-        workoutRepository.editSet(setId, input.record(workoutRepository.itemTracking(id, itemId), unit))
+        val (itemId, tracking) = workoutRepository.setItem(id, setId)
+        workoutRepository.editSet(setId, input.record(tracking, unit))
         return itemId
     }
 
     @Transactional
     fun deleteSet(id: UUID, owner: UUID, setId: UUID): UUID {
         userAccess.ownedWorkout(id, owner); userAccess.requireActive(id)
-        val itemId = workoutRepository.setItem(id, setId) ?: throw IllegalArgumentException("Set not found in this workout.")
+        val (itemId, _) = workoutRepository.setItem(id, setId)
         workoutRepository.deleteSet(setId, itemId)
         return itemId
     }

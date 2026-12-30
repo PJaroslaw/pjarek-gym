@@ -271,7 +271,8 @@ class WorkoutIntegrationTest : IntegrationTestSupport() {
         val firstItemId = jdbc.queryForObject("SELECT id FROM workout_exercise WHERE workout_id=? AND position=1", UUID::class.java, workoutId)!!
         assertEquals(6, jdbc.queryForObject("SELECT min_reps FROM workout_exercise WHERE id=?", Int::class.java, firstItemId))
         assertEquals(8, jdbc.queryForObject("SELECT max_reps FROM workout_exercise WHERE id=?", Int::class.java, firstItemId))
-        mockMvc.perform(post("/workouts/$workoutId/sets").param("itemId", firstItemId.toString()).param("reps", "8").param("weight", "20")
+        mockMvc.perform(post("/workouts/$workoutId/sets").param("itemId", firstItemId.toString())
+            .param("currentExerciseId", firstExercise.toString()).param("reps", "8").param("weight", "20")
             .with(user("exercise-search-test")).with(csrf()))
             .andExpect(status().is3xxRedirection)
 
@@ -349,7 +350,8 @@ class WorkoutIntegrationTest : IntegrationTestSupport() {
             .andExpect(status().isOk)
             .andExpect(content().string(containsString("value=\"9\"")))
             .andExpect(content().string(containsString("value=\"0\"")))
-        mockMvc.perform(post("/workouts/$firstWorkout/sets").param("itemId", firstItem.toString()).param("reps", "9").param("weight", "47.5")
+        mockMvc.perform(post("/workouts/$firstWorkout/sets").param("itemId", firstItem.toString())
+            .param("currentExerciseId", exerciseId.toString()).param("reps", "9").param("weight", "47.5")
             .with(user("exercise-search-test")).with(csrf())).andExpect(status().is3xxRedirection)
         mockMvc.perform(post("/workouts/$firstWorkout/finish").with(user("exercise-search-test")).with(csrf()))
             .andExpect(status().is3xxRedirection)

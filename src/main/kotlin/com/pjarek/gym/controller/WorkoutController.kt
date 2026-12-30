@@ -64,14 +64,14 @@ class WorkoutController(private val workoutService: WorkoutService, private val 
     @PostMapping("/workouts/{id}/tracking")
     fun changeTracking(@PathVariable id: UUID, @AuthenticationPrincipal user: UserDetails,
                        @RequestParam itemId: UUID, @RequestParam tracking: Tracking,
-                       @RequestParam(required = false) currentExerciseId: Long?): String {
+                       @RequestParam currentExerciseId: Long): String {
         workoutService.changeTracking(id, userAccess.userId(user), itemId, tracking, currentExerciseId)
         return workoutRedirect(id, itemId)
     }
 
     @PostMapping("/workouts/{id}/sets")
     fun logSet(@PathVariable id: UUID, @AuthenticationPrincipal user: UserDetails, @RequestParam itemId: UUID,
-               @RequestParam(required = false) currentExerciseId: Long?,
+               @RequestParam currentExerciseId: Long,
                @ModelAttribute input: SetInput, errors: BindingResult): String {
         require(!errors.hasErrors())
         val logged = workoutService.logSet(id, userAccess.userId(user), itemId, input, currentExerciseId)

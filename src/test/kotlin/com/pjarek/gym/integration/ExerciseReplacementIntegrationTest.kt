@@ -104,6 +104,27 @@ class ExerciseReplacementIntegrationTest : IntegrationTestSupport() {
     }
 
     @Test
+    fun `forms missing the exercise identity cannot log sets or change tracking after replacement`() {
+        val press = exercise("Dumbbell Bench Press")
+        val incline = exercise("Incline Dumbbell Press")
+        val url = submit("/workouts/ad-hoc", "exerciseId" to press)
+        val workout = url.substringBefore('?')
+        val id = UUID.fromString(url.substringAfter("exercise="))
+        assertEquals(url, replace(workout, id, press, incline))
+
+        submit("$workout/sets", "itemId" to id, "reps" to 8, "weight" to 20)
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM workout_set WHERE workout_exercise_id=?", Int::class.java, id))
+        submit("$workout/tracking", "itemId" to id, "tracking" to "BODYWEIGHT")
+        assertEquals("WEIGHTED", item(id)["tracking"])
+
+        val form = page(url)
+        for (action in listOf("sets", "tracking")) {
+            val fields = form.substringAfter("action=\"$workout/$action\"", "").substringBefore("</form>")
+            assertTrue(fields.contains("name=\"currentExerciseId\" value=\"$incline\""))
+        }
+    }
+
+    @Test
     fun `only an owner with an active workout and a different valid movement can replace an item`() {
         val original = exercise("Pullups")
         val replacement = exercise("Plank")

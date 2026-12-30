@@ -79,15 +79,18 @@ class WorkoutSetIntegrationTest : IntegrationTestSupport() {
             UUID::class.java, workoutId, exerciseId
         )!!
 
-        mockMvc.perform(post("/workouts/$workoutId/sets").param("itemId", itemId.toString()).param("reps", "1001").param("weight", "20")
+        mockMvc.perform(post("/workouts/$workoutId/sets").param("itemId", itemId.toString())
+            .param("currentExerciseId", exerciseId.toString()).param("reps", "1001").param("weight", "20")
             .with(user("exercise-search-test")).with(csrf()))
             .andExpect(status().is3xxRedirection)
-        mockMvc.perform(post("/workouts/$workoutId/sets").param("itemId", itemId.toString()).param("reps", "8").param("weight", "2001")
+        mockMvc.perform(post("/workouts/$workoutId/sets").param("itemId", itemId.toString())
+            .param("currentExerciseId", exerciseId.toString()).param("reps", "8").param("weight", "2001")
             .with(user("exercise-search-test")).with(csrf()))
             .andExpect(status().is3xxRedirection)
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM workout_set WHERE workout_exercise_id=?", Int::class.java, itemId))
 
-        mockMvc.perform(post("/workouts/$workoutId/sets").param("itemId", itemId.toString()).param("reps", "8").param("weight", "20")
+        mockMvc.perform(post("/workouts/$workoutId/sets").param("itemId", itemId.toString())
+            .param("currentExerciseId", exerciseId.toString()).param("reps", "8").param("weight", "20")
             .with(user("exercise-search-test")).with(csrf()))
             .andExpect(status().is3xxRedirection)
         val setId = jdbc.queryForObject("SELECT id FROM workout_set WHERE workout_exercise_id=?", UUID::class.java, itemId)!!
@@ -113,7 +116,8 @@ class WorkoutSetIntegrationTest : IntegrationTestSupport() {
             UUID::class.java, workoutId, exerciseId
         )!!
 
-        val response = mockMvc.perform(post("/workouts/$workoutId/sets").param("itemId", itemId.toString()).param("reps", "8").param("weight", "20")
+        val response = mockMvc.perform(post("/workouts/$workoutId/sets").param("itemId", itemId.toString())
+            .param("currentExerciseId", exerciseId.toString()).param("reps", "8").param("weight", "20")
             .with(user("exercise-search-test")).with(csrf()))
             .andExpect(status().is3xxRedirection)
             .andReturn().response
@@ -159,7 +163,8 @@ class WorkoutSetIntegrationTest : IntegrationTestSupport() {
         )!!
         jdbc.update("UPDATE app_user SET weight_unit='LB' WHERE id=?", ownerId)
 
-        mockMvc.perform(post("/workouts/$workoutId/sets").param("itemId", itemId.toString()).param("reps", "8").param("weight", "100")
+        mockMvc.perform(post("/workouts/$workoutId/sets").param("itemId", itemId.toString())
+            .param("currentExerciseId", exerciseId.toString()).param("reps", "8").param("weight", "100")
             .with(user("exercise-search-test")).with(csrf()))
             .andExpect(status().is3xxRedirection)
         val setId = jdbc.queryForObject("SELECT id FROM workout_set WHERE workout_exercise_id=?", UUID::class.java, itemId)!!
@@ -194,7 +199,8 @@ class WorkoutSetIntegrationTest : IntegrationTestSupport() {
         )!!
         jdbc.update("UPDATE app_user SET weight_unit='LB' WHERE id=?", ownerId)
 
-        mockMvc.perform(post("/workouts/$workoutId/sets").param("itemId", itemId.toString()).param("reps", "8").param("weight", "10.1")
+        mockMvc.perform(post("/workouts/$workoutId/sets").param("itemId", itemId.toString())
+            .param("currentExerciseId", exerciseId.toString()).param("reps", "8").param("weight", "10.1")
             .with(user("exercise-search-test")).with(csrf()))
             .andExpect(status().is3xxRedirection)
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM workout_set WHERE workout_exercise_id=?", Int::class.java, itemId))
