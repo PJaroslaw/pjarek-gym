@@ -54,18 +54,27 @@ class WorkoutController(private val workoutService: WorkoutService, private val 
     fun addWorkoutExercise(@PathVariable id: UUID, @AuthenticationPrincipal user: UserDetails, @RequestParam exerciseId: Long): String =
         "redirect:/workouts/$id?exercise=${workoutService.addExercise(id, userAccess.userId(user), exerciseId)}"
 
+    @PostMapping("/workouts/{id}/exercises/{itemId}/replace")
+    fun replaceExercise(@PathVariable id: UUID, @PathVariable itemId: UUID, @AuthenticationPrincipal user: UserDetails,
+                        @RequestParam currentExerciseId: Long, @RequestParam exerciseId: Long): String {
+        workoutService.replaceExercise(id, userAccess.userId(user), itemId, currentExerciseId, exerciseId)
+        return workoutRedirect(id, itemId)
+    }
+
     @PostMapping("/workouts/{id}/tracking")
     fun changeTracking(@PathVariable id: UUID, @AuthenticationPrincipal user: UserDetails,
-                       @RequestParam itemId: UUID, @RequestParam tracking: Tracking): String {
-        workoutService.changeTracking(id, userAccess.userId(user), itemId, tracking)
+                       @RequestParam itemId: UUID, @RequestParam tracking: Tracking,
+                       @RequestParam currentExerciseId: Long): String {
+        workoutService.changeTracking(id, userAccess.userId(user), itemId, tracking, currentExerciseId)
         return workoutRedirect(id, itemId)
     }
 
     @PostMapping("/workouts/{id}/sets")
     fun logSet(@PathVariable id: UUID, @AuthenticationPrincipal user: UserDetails, @RequestParam itemId: UUID,
+               @RequestParam currentExerciseId: Long,
                @ModelAttribute input: SetInput, errors: BindingResult): String {
         require(!errors.hasErrors())
-        val logged = workoutService.logSet(id, userAccess.userId(user), itemId, input)
+        val logged = workoutService.logSet(id, userAccess.userId(user), itemId, input, currentExerciseId)
         if (logged.restSeconds == 0) return workoutRedirect(id, itemId)
         return "redirect:/workouts/$id?exercise=${logged.itemId}&restSeconds=${logged.restSeconds}&restStartedAt=${logged.restStartedAt}"
     }

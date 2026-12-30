@@ -44,12 +44,16 @@
 .workout-step-nav{display:flex;justify-content:space-between;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
 .add-workout-exercise{width:min(100%,900px);margin-inline:auto}
 .add-workout-exercise h2{margin:0 0 12px;font-size:18px}
-.add-workout-exercise form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px}
-.add-workout-exercise .exercise-picker{display:contents}
-.add-workout-exercise .exercise-picker-search{font-size:16px;min-height:44px;scroll-margin-top:130px}
-.add-workout-exercise .button,.add-workout-exercise .exercise-picker-option{min-height:44px}
-.add-workout-exercise .exercise-picker-results{grid-column:1/-1;grid-row:2;position:static;max-height:min(260px,35dvh);box-shadow:none;overscroll-behavior:contain}
-.add-workout-exercise .exercise-picker-option{font-size:15px;overflow-wrap:anywhere}
+.replace-exercise{margin-top:10px}
+.replace-exercise summary{cursor:pointer;color:var(--mint);font-size:14px;font-weight:600;padding:8px 0;width:fit-content}
+.replace-exercise p{color:var(--muted);font-size:13px;margin:0 0 10px}
+.replace-exercise[open]{border-bottom:1px solid var(--line);padding-bottom:14px}
+.workout-picker{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px}
+.workout-picker .exercise-picker{display:contents}
+.workout-picker .exercise-picker-search{font-size:16px;min-height:44px;scroll-margin-top:130px}
+.workout-picker .button,.workout-picker .exercise-picker-option{min-height:44px}
+.workout-picker .exercise-picker-results{grid-column:1/-1;grid-row:2;position:static;max-height:min(260px,35dvh);box-shadow:none;overscroll-behavior:contain}
+.workout-picker .exercise-picker-option{font-size:15px;overflow-wrap:anywhere}
 @media(max-width:620px){
   .workout-page-actions .button{width:100%;padding-inline:8px}
   .workout-page-actions>a{flex:1}

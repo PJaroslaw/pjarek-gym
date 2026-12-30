@@ -68,7 +68,7 @@ class PastWorkoutService(
                 workoutRepository.addPlannedExercise(workout, planned, exerciseId, index + 1)
             }
             requireNotNull(item) { "An exercise is no longer available. Remove it or choose another." }
-            val tracking = exercise.tracking ?: workoutRepository.itemTracking(workout, item)
+            val tracking = exercise.tracking ?: workoutRepository.itemTracking(workout, item, exerciseId)
             if (planned != null) require(workoutRepository.changeTracking(workout, item, tracking) == 1)
             require(exercise.sets.isNotEmpty()) { "Enter at least one set for each exercise." }
             val sets = exercise.sets.map { it.record(tracking, unit) }

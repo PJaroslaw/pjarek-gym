@@ -33,6 +33,6 @@ class UserAccess(
     }
 
     fun requireActive(id: UUID) {
-        require(workoutRepository.status(id) == "IN_PROGRESS")
+        require(workoutRepository.statusForUpdate(id) == "IN_PROGRESS")
     }
 }
