@@ -49,7 +49,7 @@ For a release, manually dispatch the Docker workflow from `main` with the curren
 
 Leave `APP_AI_URL` empty to disable generation. For a local app, set it to `http://127.0.0.1:11434` and run `ollama pull qwen3:4b-instruct`. Override `APP_AI_MODEL` for another model with structured JSON support. The URL must be reachable from the application. For Compose, attach the Ollama container to the app network and use its service name, for example `http://ollama:11434`. Keep Ollama private. A host loopback address inside the app container points back to the app.
 
-Requests use 4096 context tokens and a 90 second timeout per call. Only configure a trusted provider. It receives training requests, proposed routines, exercise names, IDs and tracking suggestions. Keep identifying details out of prompts.
+Ollama requests use 4096 context tokens. The app allows five seconds to connect and defaults to a 90-second response timeout per model call. Set `APP_AI_TIMEOUT_SECONDS` to a value from 1 to 600 if needed. For slow model loads, compare the first and subsequent calls in the [benchmark](development.md#evaluate-a-local-model) before increasing the timeout. One routine can take several calls. Only configure a trusted provider. It receives training requests, proposed routines, exercise names, IDs and tracking suggestions. Keep identifying details out of prompts.
 
 ### Provider choice and imports
 

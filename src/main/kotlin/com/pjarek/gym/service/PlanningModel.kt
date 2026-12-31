@@ -1,13 +1,20 @@
 package com.pjarek.gym.service
 
+import java.net.SocketTimeoutException
 import java.net.http.HttpClient
+import java.net.http.HttpConnectTimeoutException
+import java.net.http.HttpTimeoutException
 import java.time.Duration
 import java.util.Base64
+import java.util.concurrent.TimeoutException
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
+import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.client.RestClientException
+import org.springframework.web.client.RestClientResponseException
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -34,15 +41,22 @@ class PlanningModel(
     @Value("\${app.ai.model:qwen3:4b-instruct}") private val model: String,
     @Value("\${app.ai.provider:ollama}") val provider: String = "ollama",
     @Value("\${app.ai.key:}") private val key: String = "",
-    @Value("\${app.ai.vision:}") private val vision: String = ""
+    @Value("\${app.ai.vision:}") private val vision: String = "",
+    @Value("\${app.ai.timeout-seconds:90}") private val timeoutSeconds: Long = 90
 ) {
+    private val logger = LoggerFactory.getLogger(PlanningModel::class.java)
+
+    init {
+        require(timeoutSeconds in 1..600) { "APP_AI_TIMEOUT_SECONDS must be between 1 and 600." }
+    }
+
     val enabled get() = url.isNotBlank()
     val supportsImages get() = vision.isNotBlank()
 
     private val client by lazy {
         val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
         val builder = RestClient.builder().baseUrl(url.trimEnd('/')).requestFactory(
-            JdkClientHttpRequestFactory(http).apply { setReadTimeout(Duration.ofSeconds(90)) }
+            JdkClientHttpRequestFactory(http).apply { setReadTimeout(Duration.ofSeconds(timeoutSeconds)) }
         )
         if (key.isNotBlank()) builder.defaultHeader("Authorization", "Bearer $key")
         builder.build()
@@ -85,14 +99,29 @@ class PlanningModel(
         try {
             val path = if (ollama) "/api/chat" else "/chat/completions"
             val result = client.post().uri(path).body(payload).retrieve().body(JsonNode::class.java)
+            if (ollama && result != null && logger.isDebugEnabled && result.has("total_duration")) {
+                fun millis(field: String) = result.path(field).asLong(-1).takeIf { it >= 0 }?.div(1_000_000)
+                logger.debug("PLANNER Ollama total={}ms load={}ms prompt={}ms generation={}ms",
+                    millis("total_duration"), millis("load_duration"), millis("prompt_eval_duration"), millis("eval_duration"))
+            }
             val choice = if (ollama) result else result?.path("choices")?.path(0)
             val json = choice?.path("message")?.path("content")?.asString("")
             if (!json.isNullOrBlank() && choice.path(if (ollama) "done_reason" else "finish_reason").asString("") != "length") {
                 val parsed = mapper.readTree(json)
                 if (parsed.isObject) return parsed
             }
+        } catch (error: RestClientResponseException) {
+            throw PlanningFailure("Routine provider returned HTTP ${error.statusCode.value()}. Check the model and provider settings.")
+        } catch (error: ResourceAccessException) {
+            val message = when (error.mostSpecificCause) {
+                is HttpConnectTimeoutException -> "Connection to the routine provider timed out."
+                is HttpTimeoutException, is SocketTimeoutException, is TimeoutException ->
+                    "Routine model timed out after $timeoutSeconds seconds waiting for a response."
+                else -> "Could not connect to the routine provider. Check the address and service."
+            }
+            throw PlanningFailure(message)
         } catch (_: RestClientException) {
-            throw PlanningFailure("Could not reach the routine model. Check the provider and try again.")
+            throw PlanningFailure("Could not read the routine provider response.")
         } catch (_: JacksonException) {
             throw PlanningFailure("The model returned invalid JSON. Try again.")
         }

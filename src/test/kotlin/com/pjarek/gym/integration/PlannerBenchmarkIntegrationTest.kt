@@ -6,22 +6,44 @@ import com.pjarek.gym.service.RoutinePlanner
 import java.util.UUID
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
+import org.junit.jupiter.api.MethodOrderer
+import org.junit.jupiter.api.Order
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestMethodOrder
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.test.context.TestPropertySource
 
 @EnabledIfEnvironmentVariable(named = "RUN_PLANNER_BENCHMARK", matches = "true")
+@TestPropertySource(properties = ["logging.level.com.pjarek.gym.service.PlanningModel=DEBUG"])
+@TestMethodOrder(MethodOrderer.OrderAnnotation::class)
 class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
     @Autowired lateinit var planner: RoutinePlanner
 
-    @ParameterizedTest
-    @ValueSource(strings = [
-        "Intermediate pull-up progression. Include assisted pull-ups. No deadlifts or bench presses. Five exercises each day. 45 minutes.",
-        "Beginner core fitness. No equipment or furniture or jumping. Four exercises per day. 25 minutes.",
-        "Advanced chest and shoulders at a full gym. Six exercises per day. No repeats across days or bodyweight. 60 minutes.",
+    @Test
+    @Order(1)
+    fun pullups() = benchmark(
+        "Intermediate pull-up progression. Include assisted pull-ups. No deadlifts or bench presses. Five exercises each day. 45 minutes."
+    )
+
+    @Test
+    @Order(2)
+    fun beginner() = benchmark(
+        "Beginner core fitness. No equipment or furniture or jumping. Four exercises per day. 25 minutes."
+    )
+
+    @Test
+    @Order(3)
+    fun advanced() = benchmark(
+        "Advanced chest and shoulders at a full gym. Six exercises per day. No repeats across days or bodyweight. 60 minutes."
+    )
+
+    @Test
+    @Order(4)
+    fun mixed() = benchmark(
         "Run on a treadmill for 15 minutes first every day, then three strength exercises and finish with a timed core hold. No barbells or deadlifts."
-    ])
-    fun benchmark(request: String) {
+    )
+
+    private fun benchmark(request: String) {
         val start = System.nanoTime()
         fun elapsed() = (System.nanoTime() - start) / 1_000_000
         println("PLANNER request $request")
@@ -32,7 +54,13 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
             val draft = planner.generate(UUID.randomUUID(), brief)
             draft.days.forEach { day ->
                 val items = day.items.joinToString(" | ") { item ->
-                    val target = item.plan.targetSeconds?.let { "${it}s" } ?: "${item.plan.minReps}–${item.plan.maxReps} reps"
+                    val target = with(item.plan) {
+                        when {
+                            targetSeconds != null -> "${targetSeconds}s"
+                            minReps == maxReps -> "$minReps reps"
+                            else -> "$minReps–$maxReps reps"
+                        }
+                    }
                     "${item.name} (${item.plan.tracking}) ${item.plan.sets} x $target"
                 }
                 println("PLANNER ${day.name} ~${day.minutes}min $items")

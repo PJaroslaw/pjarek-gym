@@ -33,6 +33,7 @@ app:
   ai:
     url: ${APP_AI_URL:}
     model: ${APP_AI_MODEL:qwen3:4b-instruct}
+    timeout-seconds: ${APP_AI_TIMEOUT_SECONDS:90}
     provider: ${APP_AI_PROVIDER:ollama}
     key: ${APP_AI_KEY:}
     vision: ${APP_AI_VISION:}

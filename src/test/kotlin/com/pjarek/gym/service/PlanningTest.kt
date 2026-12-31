@@ -10,6 +10,8 @@ import com.pjarek.gym.repository.ExerciseRepository
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyMap
@@ -157,6 +159,39 @@ class PlanningTest {
             assertTrue("listed exercise IDs" in requests.last())
             assertThrows(PlanningFailure::class.java) { planner.interpret("More pullups") }
         } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `slow provider times out separately from HTTP errors and does not expose provider content`() {
+        val mapper = JsonMapper.builder().build()
+        val release = CountDownLatch(1)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/slow/api/chat") { exchange ->
+            exchange.requestBody.readAllBytes()
+            release.await(5, TimeUnit.SECONDS)
+            exchange.close()
+        }
+        server.createContext("/missing/api/chat") { exchange ->
+            exchange.requestBody.readAllBytes()
+            val bytes = "private provider information".toByteArray()
+            exchange.sendResponseHeaders(404, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val url = "http://127.0.0.1:${server.address.port}"
+            val missing = PlanningModel(mapper, "$url/missing", "test")
+            val http = assertThrows(PlanningFailure::class.java) { missing.ask("test", fields()) }
+            assertTrue(http.message!!.contains("HTTP 404"))
+            assertFalse(http.message!!.contains("private"))
+            val slow = PlanningModel(mapper, "$url/slow", "test", timeoutSeconds = 1)
+            val timeout = assertThrows(PlanningFailure::class.java) { slow.ask("test", fields()) }
+            assertTrue(timeout.message!!.contains("timed out after 1 second"), timeout.message)
+            assertThrows(IllegalArgumentException::class.java) { PlanningModel(mapper, url, "test", timeoutSeconds = 0) }
+        } finally {
+            release.countDown()
             server.stop(0)
         }
     }

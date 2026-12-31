@@ -47,6 +47,14 @@ With Java 25, Docker and a running Ollama instance, run the following from the r
 bash scripts/benchmark-planner.sh
 ```
 
+To run a single case, pass `pullups`, `beginner`, `advanced` or `mixed`. For example, to retry the pull-up progression case:
+
+```sh
+bash scripts/benchmark-planner.sh pullups
+```
+
+The helper allows 180 seconds per provider call to accommodate model loading. Set `APP_AI_TIMEOUT_SECONDS=90` to reproduce the app default. When Ollama supplies duration metrics, a PLANNER line displays the total, load, prompt processing and generation times per response in milliseconds. Compare the first and subsequent calls to spot slow model loads. Failed requests may have no duration metrics.
+
 The Linux helper uses `flock` to prevent overlapping benchmark runs in one checkout. It defaults to `http://127.0.0.1:11434` and `qwen3:4b-instruct`. Set `APP_AI_URL` or `APP_AI_MODEL` to override them. It prints the case results and saves full Gradle output to a timestamped log. On systems without `flock`, invoke Gradle directly with `APP_AI_URL=http://127.0.0.1:11434 RUN_PLANNER_BENCHMARK=true ./gradlew integrationTest --tests '*PlannerBenchmarkIntegrationTest' --rerun --info`.
 
 Run one Gradle test invocation at a time in a checkout. Each case prints its request, the interpreted preferences, any completed plan and a timed PASS or FAIL line. The elapsed time includes model loading when needed. Four passes confirm the checked constraints for that run. Review the movement choices and training volume separately. Keep the full log for Gradle or provider failures. If the report writer fails, the PLANNER lines can still identify which cases ran.
