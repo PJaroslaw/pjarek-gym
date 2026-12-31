@@ -75,3 +75,11 @@ When enabled, open **Routines → Create with AI**. Describe your goals, experie
 Before saving, check the exercise order, tracking, targets and time estimates. **Edit or replace** uses the same fuzzy picker and plan fields as saved routines. Lock movements you want to keep when regenerating a day or refining the week. Enter a follow-up request in **Refine or regenerate the week** and update any conflicting limits in the form. Regeneration can take several model calls. A failed request leaves your last draft available.
 
 There is one temporary draft per signed-in session. Discard it to start over. **Save routine** creates a regular routine. Leaving the page does not start a workout or save a routine. Signing out ends the session and clears unsaved work.
+
+### Import and personalize
+
+To favor familiar exercises, enable **Prefer familiar exercises** before generating a week. The planner gives priority to matches among your 20 most frequently trained exercises over the last 90 days. Only completed workouts with recorded sets count. You can turn it off before regenerating.
+
+To import an existing program from an empty builder, expand **Import a text PDF** or **Import a PDF or screenshot**. Choose a file up to 4 MB. PDFs need selectable text, at most six pages and up to 5000 characters. For a scanned page, use a PNG or JPEG screenshot when a vision model is configured. Crop to the routine so the image fits within 4096 pixels per side and six megapixels.
+
+**Preview import** transcribes days and targets and matches exercise names through the fuzzy picker search. Check the results against your source. If a movement cannot be resolved, use its library name in the source or try a clearer screenshot. Long plans can exceed the model’s output budget. Try fewer days at a time. The same edit, lock, regeneration and save controls work for imported plans.

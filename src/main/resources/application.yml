@@ -6,6 +6,10 @@ server:
         http-only: true
         same-site: lax
 spring:
+  servlet:
+    multipart:
+      max-file-size: 4MB
+      max-request-size: 5MB
   application:
     name: pjarek-gym
   datasource:
@@ -29,3 +33,6 @@ app:
   ai:
     url: ${APP_AI_URL:}
     model: ${APP_AI_MODEL:qwen3:4b-instruct}
+    provider: ${APP_AI_PROVIDER:ollama}
+    key: ${APP_AI_KEY:}
+    vision: ${APP_AI_VISION:}

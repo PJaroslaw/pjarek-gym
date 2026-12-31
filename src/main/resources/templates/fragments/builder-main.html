@@ -27,9 +27,40 @@
         placeholder="Three 45-minute days to improve my pull-ups. Include assisted pull-ups and avoid deadlifts."
       ></textarea>
     </label>
-    <small>Your request and shortlisted exercises go to the configured AI provider. Leave out personal details.</small>
+    <small>
+      Your request and shortlisted exercises go to the configured provider (
+      <span th:text="${provider}"></span>
+      ). Leave out personal details.
+    </small>
     <button name="action" value="interpret" class="button primary">Review preferences →</button>
   </form>
+  <details class="panel" th:if="${brief == null}">
+    <summary th:text="${images ? 'Import a PDF or screenshot' : 'Import a text PDF'}"></summary>
+    <form
+      method="post"
+      class="builder-fields"
+      enctype="multipart/form-data"
+      th:action="@{/routines/builder}"
+      data-planning
+    >
+      <input type="hidden" name="revision" th:value="${revision}" />
+      <label>
+        Routine file · up to 4 MB
+        <input
+          required
+          type="file"
+          name="source"
+          th:accept="${images ? 'application/pdf,image/jpeg,image/png' : 'application/pdf'}"
+        />
+      </label>
+      <small>
+        Extracted text or the screenshot will be sent to
+        <strong th:text="${provider}"></strong>
+        . Remove personal details first. Review all matches and targets before saving.
+      </small>
+      <button name="action" value="import" class="button secondary">Preview import</button>
+    </form>
+  </details>
   <details th:if="${brief != null}" class="panel" th:open="${#lists.isEmpty(days)}">
     <summary th:text="${#lists.isEmpty(days) ? 'Review preferences' : 'Refine or regenerate the week'}"></summary>
     <form class="builder-fields" method="post" th:action="@{/routines/builder}" data-planning>
@@ -80,6 +111,14 @@
         <input type="checkbox" name="unique" value="true" th:checked="${brief.unique}" />
         Avoid repeats across days
       </label>
+      <label class="builder-check">
+        <input type="checkbox" name="personalize" value="true" th:checked="${brief.personalize}" />
+        Prefer familiar exercises from my last 90 days
+      </label>
+      <small>
+        If selected, matching exercises are marked as familiar for the provider. Your weights, dates and notes stay
+        private.
+      </small>
       <label th:unless="${#lists.isEmpty(days)}">
         What should change?
         <textarea

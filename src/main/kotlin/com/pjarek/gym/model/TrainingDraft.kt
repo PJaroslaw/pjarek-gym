@@ -9,7 +9,8 @@ data class TrainingBrief(
     val equipment: String,
     val exclude: String,
     val include: String,
-    val unique: Boolean
+    val unique: Boolean,
+    val personalize: Boolean = false
 ) {
     init {
         require(request.isNotBlank() && request.length <= 1500 && name.isNotBlank() && name.length <= 160) {

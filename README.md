@@ -56,6 +56,8 @@ Set `APP_PORT` to change the exposed web port. `APP_EXERCISE_SYNC_CRON` sets the
 
 Enable the optional local model and open **Routines → Create with AI** to describe your goals, refine a week and [review the draft](docs/workouts.md#create-with-ai) before saving. Generation is disabled by default. See [Ollama setup](docs/operations.md#optional-local-routine-model) and [model evaluation](docs/development.md#evaluate-a-local-model).
 
+You can also [personalize suggestions or import a routine](docs/workouts.md#import-and-personalize) from a text PDF. Screenshots require a configured vision model. See [provider options and data handling](docs/operations.md#provider-choice-and-imports).
+
 ## Local development
 
 Requirements: Java 25 and a PostgreSQL 18 database. Start PostgreSQL, then set:

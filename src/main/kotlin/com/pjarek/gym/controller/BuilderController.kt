@@ -6,6 +6,7 @@ import com.pjarek.gym.service.BuilderSession
 import com.pjarek.gym.service.DraftEditor
 import com.pjarek.gym.service.PlanInput
 import com.pjarek.gym.service.PlanningFailure
+import com.pjarek.gym.service.RoutineImport
 import com.pjarek.gym.service.RoutinePlanner
 import com.pjarek.gym.service.UserAccess
 import java.util.UUID
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.multipart.MultipartFile
 import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
@@ -27,6 +29,7 @@ class BuilderController(
     private val session: BuilderSession,
     private val access: UserAccess,
     private val planner: RoutinePlanner,
+    private val importer: RoutineImport,
     private val editor: DraftEditor
 ) {
     private fun owner(user: UserDetails): UUID {
@@ -38,6 +41,8 @@ class BuilderController(
     fun builder(@AuthenticationPrincipal user: UserDetails, model: Model): String {
         val state = session.current(owner(user))
         val draft = state.draft
+        model.addAttribute("provider", importer.provider)
+        model.addAttribute("images", importer.supportsImages)
         model.addAttribute("revision", state.revision)
         model.addAttribute("brief", draft?.brief)
         model.addAttribute("days", draft?.days.orEmpty().map { day ->
@@ -49,7 +54,7 @@ class BuilderController(
     @PostMapping("/routines/builder")
     fun change(@AuthenticationPrincipal user: UserDetails, @RequestParam revision: UUID, @RequestParam action: String,
                @RequestParam params: Map<String, String>, @ModelAttribute fields: PlanInput, errors: BindingResult,
-               redirect: RedirectAttributes): String {
+               @RequestParam(required = false) source: MultipartFile?, redirect: RedirectAttributes): String {
         val owner = owner(user)
         var next = "redirect:/routines/builder"
         try {
@@ -57,6 +62,7 @@ class BuilderController(
             session.update(owner, revision) { draft ->
                 when (action) {
                     "interpret" -> TrainingDraft(planner.interpret(params["request"].orEmpty().trim()), emptyList())
+                    "import" -> importer.read(owner, requireNotNull(source) { "Choose a routine document." })
                     "reset" -> null
                     "generate" -> {
                         val brief = params.brief()
@@ -88,6 +94,6 @@ class BuilderController(
     private fun Map<String, String>.brief() = TrainingBrief(
         get("request").orEmpty().trim(), get("name").orEmpty().trim(), index("days"), index("minutes"), index("count"),
         get("equipment").orEmpty().trim(), get("exclude").orEmpty().trim(), get("include").orEmpty().trim(),
-        get("unique") == "true"
+        get("unique") == "true", get("personalize") == "true"
     )
 }

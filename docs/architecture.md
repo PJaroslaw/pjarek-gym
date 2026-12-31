@@ -37,3 +37,7 @@ For schema details and migration rules, see [Data and migrations](data-and-migra
 `DraftRules` checks counts, allowed equipment categories, exclusion and inclusion terms, repeated IDs and some common movement aliases. Time estimates assume four seconds per rep at the top of the range, the actual duration for timed sets, the planned rest between sets and 30 seconds per transition. They exclude warm-up and equipment queues. Free-text goals, exercise order and movement equivalence beyond the known aliases still need human review.
 
 `BuilderController` keeps a single immutable draft in the owner’s HTTP session. Each change checks the revision to reject stale submissions. Model calls run outside database transactions. Explicit save revalidates the draft against the active catalog and writes all days and their ordered plans in one transaction through `RoutineRepository`.
+
+`PlanningModel` adapts the same structured output contract to Ollama or an OpenAI-compatible endpoint. `RoutineImport` extracts PDF text locally or sends a re-encoded PNG to the configured vision model. It resolves transcribed names with `ExerciseSearchService` and checks plans through the normal draft rules. Imports do not add exercises to the catalog.
+
+With history personalization enabled, `ExerciseRepository.recentMovements` ranks completed exercises by distinct workout count and recency for the authenticated owner. Matching candidates get priority within fuzzy results and a familiarity flag in the day prompt. Eligibility rules still apply.

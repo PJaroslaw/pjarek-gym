@@ -56,6 +56,7 @@ class RoutinePlanner(
             "Unlock exercises before removing their day."
         }
         val preferences = exercises.preferences(owner)
+        val recent = if (brief.personalize) exercises.recentMovements(owner) else emptySet()
         val context = """
             Original goal: ${brief.request}
             Previous change: ${earlier.orEmpty()}
@@ -75,7 +76,7 @@ class RoutinePlanner(
             }
             val blocked = if (brief.unique) used + reserved.map { movement(it.name) } else emptySet()
             val focus = split[if (onlyDay == null) index else 0]
-            val day = buildDay(brief, context, index, focus, old, preferences, blocked)
+            val day = buildDay(brief, context, index, focus, old, preferences, blocked, recent)
             used.addAll(day.items.map { movement(it.name) })
             day
         }
@@ -102,7 +103,7 @@ class RoutinePlanner(
     }
 
     private fun buildDay(brief: TrainingBrief, context: String, index: Int, focus: JsonNode, old: DraftDay?,
-                         preferences: Map<Long, Tracking>, blocked: Set<String>): DraftDay {
+                         preferences: Map<Long, Tracking>, blocked: Set<String>, recent: Set<Long>): DraftDay {
         val locks = old?.items.orEmpty().withIndex().filter { it.value.locked }
         val lockedKeys = locks.map { movement(it.value.name) }
         val terms = focus.path("terms")
@@ -112,7 +113,7 @@ class RoutinePlanner(
             search.searchLibrary(term.take(60)).filter { row ->
                 val key = movement(row["name"].toString())
                 key !in blocked && key !in lockedKeys && brief.allows(row, preferences[row["id"]] ?: Tracking.suggest(row))
-            }.take(6)
+            }.sortedByDescending { it["id"] in recent }.take(6)
         }
         // Interleave results so broad searches don't crowd out other movement patterns.
         val options = (0..5).flatMap { rank -> choices.mapNotNull { it.getOrNull(rank) } }
@@ -123,7 +124,8 @@ class RoutinePlanner(
         if (max == 0 || (locks.isNotEmpty() && locks.size == old?.items?.size && min <= 0)) return requireNotNull(old)
         require(options.size >= maxOf(min, 1)) { "Too few matches for day ${index + 1}. Adjust equipment or exclusions." }
         val menu = options.map { (id, row) ->
-            "$id ${row["name"]} (${preferences[id] ?: Tracking.suggest(row)})"
+            val familiar = if (id in recent) " · familiar" else ""
+            "$id ${row["name"]} (${preferences[id] ?: Tracking.suggest(row)})$familiar"
         }.joinToString("\n")
         val name = focus.string("name")
         val schema = fields("items" to sequenceOfItems(fields(
@@ -138,6 +140,7 @@ class RoutinePlanner(
                 Day ${index + 1}: $name. Previous: ${old?.items.orEmpty().joinToString { it.name }}
                 Already fixed in place, do not return these: ${locks.map { it.value.name to it.value.seconds }} (seconds).
                 Pick ${maxOf(min, 1)} to ${minOf(max, options.size)} distinct IDs in exercise order.
+                Prefer familiar movements when they fit the goal. Keep variety across days.
                 Set reps per set or seconds per set for TIMED/CARDIO. Use 1 for unused fields.
                 CARDIO has one set. Rest seconds between sets. Allow 4 seconds per rep and 30s per transition.
                 $feedback

@@ -31,6 +31,7 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
     implementation(kotlin("reflect"))
+    implementation("org.apache.pdfbox:pdfbox:3.0.8")
 }
 
 kotlin {
