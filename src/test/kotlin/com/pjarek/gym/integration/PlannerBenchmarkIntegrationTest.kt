@@ -3,6 +3,7 @@ package com.pjarek.gym.integration
 import com.pjarek.gym.model.Tracking
 import com.pjarek.gym.model.TrainingDraft
 import com.pjarek.gym.service.RoutinePlanner
+import com.pjarek.gym.service.flexibleGymRequest
 import com.pjarek.gym.service.movementFamily
 import java.util.UUID
 import kotlin.math.abs
@@ -46,12 +47,23 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
         "Run on a treadmill for 15 minutes first every day, then three strength exercises and finish with a timed core hold. No barbells or deadlifts."
     )
 
+    @Test
+    @Order(5)
+    fun split() = benchmark(flexibleGymRequest)
+
     private fun benchmark(request: String) {
         val start = System.nanoTime()
         fun elapsed() = (System.nanoTime() - start) / 1_000_000
         println("PLANNER request $request")
         try {
-            val brief = planner.interpret("Three days per week. $request")
+            val brief = if (request == flexibleGymRequest) {
+                val review = planner.interpret(request)
+                assertEquals(2..3, review.minVisits..review.maxVisits)
+                val (cardio, push, pull) = review.sessions
+                assertTrue(cardio.cardio && cardio.minutes == 60 && cardio.required == "treadmill")
+                val rotation = listOf(cardio, push.copy(focus = "Push"), pull.copy(focus = "Pull"), pull.copy(focus = "Legs"))
+                review.copy(days = rotation.size, sessions = rotation)
+            } else planner.interpret("Three days per week. $request")
             println("PLANNER brief ${elapsed()}ms days=${brief.days} count=${brief.count} minutes=${brief.minutes} " +
                 "equipment=[${brief.equipment}] include=[${brief.include}] exclude=[${brief.exclude}] unique=${brief.unique}")
             val draft = planner.generate(UUID.randomUUID(), brief)
@@ -66,7 +78,8 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
                     }
                     "${item.name} (${item.plan.tracking}) ${item.plan.sets} x $target (rest ${item.plan.rest}s)"
                 }
-                println("PLANNER ${day.name} ~${day.minutes}min $items")
+                val sets = day.items.sumOf { it.plan.sets }
+                println("PLANNER ${day.name} ~${day.minutes}min $sets sets | $items")
             }
             verify(request, draft)
             verifyQuality(request, draft)
@@ -122,6 +135,16 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
     }
 
     private fun verify(request: String, draft: TrainingDraft) {
+        if (request == flexibleGymRequest) {
+            assertEquals(4, draft.days.size)
+            assertEquals(3600, draft.days.first().items.single().plan.targetSeconds)
+            for (day in draft.days.drop(1)) {
+                assertTrue(day.minutes in 60L..90L && day.items.size in 5..6)
+                assertTrue(day.items.sumOf { it.plan.sets } in 16..20)
+                assertTrue(day.items.all { it.plan.minReps!! < it.plan.maxReps!! })
+            }
+            return
+        }
         assertEquals(3, draft.days.size)
         val items = draft.days.flatMap { it.items }
         assertTrue(items.none { it.plan.targetSeconds == 1 || (it.plan.sets == 1 && it.plan.maxReps == 1) },

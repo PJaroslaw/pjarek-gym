@@ -11,6 +11,16 @@ private val rowName = Regex("""\brows?\b""", RegexOption.IGNORE_CASE)
 internal fun movementFamily(name: String): String {
     val key = movement(name)
     return when {
+        "shrug" in key -> "shrug"
+        "stepup" in key -> "step-up"
+        "legcurl" in key || "hamstringcurl" in key -> "leg curl"
+        "legextension" in key -> "leg extension"
+        "legpress" in key && "calf" !in key -> "leg press"
+        "deadlift" in key -> "deadlift"
+        "pushdown" in key && "tricep" in key -> "triceps extension"
+        "dip" in key && "dipping" !in key -> "dip"
+        "inclinebenchpull" in key -> "row"
+        "closegripdumbbellpress" in key -> "chest press"
         "muscleup" in key -> "muscle-up"
         "pullup" in key || "chinup" in key -> "pull-up"
         "pulldown" in key -> "pulldown"
@@ -58,6 +68,15 @@ private val movementGroups = mapOf(
     "legs" to listOf("quadriceps", "hamstrings", "glutes", "calves")
 )
 
+private val staples = mapOf(
+    "push" to listOf("dumbbell bench press", "cable chest press", "dumbbell shoulder press", "side lateral raise",
+        "triceps pushdown", "dumbbell flyes", "pushups"),
+    "pull" to listOf("pullups", "wide-grip lat pulldown", "seated cable rows", "dumbbell bicep curl",
+        "dumbbell shrug", "bent-arm barbell pullover"),
+    "legs" to listOf("barbell squat", "leg press", "romanian deadlift", "barbell hip thrust", "lying leg curls",
+        "standing calf raises", "leg extensions", "barbell lunge")
+)
+
 internal class TrainingFocus(brief: TrainingBrief, change: String, session: SessionSpec = SessionSpec("", brief.minutes)) {
     private val original = brief.request.lowercase().replace('-', ' ')
     private val update = change.lowercase().replace('-', ' ')
@@ -80,8 +99,10 @@ internal class TrainingFocus(brief: TrainingBrief, change: String, session: Sess
     }
     private val pressing = "chest" in muscles && "shoulders" in muscles
     val balanceDaily = daily && muscles.isNotEmpty()
+    private val basics = groups.flatMap { staples.getValue(it) }
+    val preferred = if (movementSplit) basics.map(::movement).toSet() else emptySet()
     val queries = when {
-        movementSplit -> muscles
+        movementSplit -> basics + muscles
         pullUps -> listOf("pull up", "lat pulldown", "row", "face pull", "biceps", "abdominals") + muscles
         pressing -> muscles + listOf("bench press", "fly", "shoulder press", "lateral raise", "triceps", "row")
         else -> muscles
@@ -91,14 +112,22 @@ internal class TrainingFocus(brief: TrainingBrief, change: String, session: Sess
         "weighted pull" !in goal && "weighted chin" !in goal
     val preferLifts = pullUps || "hypertrophy" in goal || (muscles.isNotEmpty() && "bodyweight" in brief.exclude.terms())
 
-    fun allowsSuggestion(name: String, family: String, difficulty: String): Boolean {
+    private val requested = movement("$original $update".replace(negativeClause, ""))
+
+    fun allowsSuggestion(name: String, family: String, difficulty: String, category: String = ""): Boolean {
         val beginner = experience == "beginner" || experience == "novice"
         val advanced = experience == "advanced" || experience == "expert"
+        val key = movement(name)
+        if (key !in requested) {
+            if (category == "olympic weightlifting" && "olympic" !in requested && "weightlifting" !in requested) return false
+            if (category == "strongman" && "strongman" !in requested) return false
+            if (listOf("balanceboard", "cubanpress", "clockpushup", "gironda", "behindtheback", "behindneck",
+                    "hangclean", "powerclean", "cleanand", "snatch", "jerk").any { it in key }) return false
+        }
         if (beginner && difficulty == "intermediate") return false
         if (!advanced && difficulty in setOf("advanced", "expert")) return false
         if (family == "muscle-up" && (assisted || !advanced)) return false
         if (family == "pull-up" && (assisted || !advanced)) {
-            val key = movement(name)
             if (listOf("kipping", "onearm", "rear", "behindneck", "rocky").any { it in key }) return false
         }
         return true

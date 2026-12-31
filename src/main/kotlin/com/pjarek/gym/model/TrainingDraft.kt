@@ -51,13 +51,22 @@ data class TrainingBrief(
     }
 }
 
+private val perSide = Regex("""\b(?:one|single)[ -](?:arm|leg)\b|\bunilateral\b""", RegexOption.IGNORE_CASE)
+
 data class DraftItem(val id: Long, val name: String, val plan: ExercisePlan, val locked: Boolean = false) {
-    val seconds: Long get() = (plan.targetSeconds?.toLong() ?: (plan.maxReps!! * 4L)) * plan.sets +
-        (plan.sets - 1L) * plan.rest
+    val seconds: Long get() {
+        val work = plan.targetSeconds?.toLong() ?: (plan.maxReps!! * if (perSide.containsMatchIn(name)) 8L else 4L)
+        return work * plan.sets + (plan.sets - 1L) * plan.rest
+    }
 }
 
 data class DraftDay(val name: String, val items: List<DraftItem>) {
-    val minutes: Long get() = (items.sumOf { it.seconds } + 30L * (items.size - 1) + 59) / 60
+    val warmupMinutes: Int get() = if (items.firstOrNull()?.plan?.tracking == Tracking.CARDIO) 0
+        else 2 * items.count { !it.plan.tracking.timed }.coerceAtMost(5)
+    val transitionSeconds: Int get() = if (items.any { !it.plan.tracking.timed }) 120 else 30
+    val seconds: Long get() = items.sumOf { it.seconds } + 60L * warmupMinutes +
+        transitionSeconds * (items.size - 1).coerceAtLeast(0)
+    val minutes: Long get() = (seconds + 59) / 60
 }
 
 data class TrainingDraft(

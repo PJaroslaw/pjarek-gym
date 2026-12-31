@@ -41,23 +41,23 @@ Kotlin sources are under `src/main/kotlin/com/pjarek/gym`. Put HTTP adapters in 
 
 ## Evaluate a local model
 
-With Java 25, Docker and a running Ollama instance, run the following from the repository root. This opt-in suite uses the disposable PostgreSQL catalog. It sends four synthetic training requests and reports elapsed time and plans in the Gradle test report. Compare results across runs, including exercise order and variety. The normal tests use a local HTTP stub.
+With Java 25, Docker and a running Ollama instance, run the following from the repository root. This opt-in suite uses the disposable PostgreSQL catalog. It sends five training requests and reports elapsed time and plans in the Gradle test report. Compare results across runs, including exercise order and variety. The normal tests use a local HTTP stub.
 
 ```sh
 bash scripts/benchmark-planner.sh
 ```
 
-To run a single case, pass `pullups`, `beginner`, `advanced` or `mixed`. For example, to retry the pull-up progression case:
+To run a single case, pass `pullups`, `beginner`, `advanced`, `mixed` or `split`. Use the following command to check the four-session cardio and strength rotation.
 
 ```sh
-bash scripts/benchmark-planner.sh pullups
+bash scripts/benchmark-planner.sh split
 ```
 
 The helper defaults to 240 seconds per provider call and requests 30 minutes of model residency after each response. Override these with `APP_AI_TIMEOUT_SECONDS` and `APP_AI_KEEP_ALIVE_MINUTES`. When Ollama supplies duration metrics, a PLANNER line displays the total, load, prompt processing and generation times per response in milliseconds. Compare the first and subsequent calls to spot slow model loads. Failed requests may have no duration metrics.
 
 The Linux helper uses `flock` to prevent overlapping benchmark runs in one checkout. It defaults to `http://127.0.0.1:11434` and `qwen3:4b-instruct`. Set `APP_AI_URL` or `APP_AI_MODEL` to override them. It prints the case results and saves full Gradle output to a timestamped log. On systems without `flock`, invoke Gradle directly with `APP_AI_URL=http://127.0.0.1:11434 RUN_PLANNER_BENCHMARK=true ./gradlew integrationTest --tests '*PlannerBenchmarkIntegrationTest' --rerun --info`.
 
-Run one Gradle test invocation at a time in a checkout. Each case prints its request, the interpreted preferences, any completed plan and a timed PASS or FAIL line. The elapsed time includes model loading when needed. The quality lines report estimated time usage, repeated movement groups and primary muscles. These four scenarios check for at least 60% of the available time and distinct movement groups each day. Rep-based work must have 1–5 sets, 3–20 reps and 30–180 seconds of rest. The pull-up case checks daily pull-up or chin-up practice and rejects advanced variations, added weight, expert exercises and neck isolation. The core case requires beginner catalog entries and at least two abdominal exercises daily. Each advanced day needs at least two chest and two shoulder exercises, with their counts differing by at most one. These thresholds apply only to the benchmark. Review the movement choices and training volume separately. Keep the full log for Gradle or provider failures. If the report writer fails, the PLANNER lines can still identify which cases ran.
+Run one Gradle test invocation at a time in a checkout. Each case prints its request, the interpreted preferences, any completed plan and a timed PASS or FAIL line. The elapsed time includes model loading when needed. The quality lines report estimated time usage, repeated movement groups and primary muscles. These five scenarios check for at least 60% of the available time and distinct movement groups each day. Rep-based work must have 1–5 sets, 3–20 reps and 30–180 seconds of rest. The pull-up case checks daily pull-up or chin-up practice and rejects advanced variations, added weight, expert exercises and neck isolation. The core case requires beginner catalog entries and at least two abdominal exercises daily. Each advanced day needs at least two chest and two shoulder exercises, with their counts differing by at most one. The split case checks the 2–3 visit range, selects separate push, pull and leg sessions, and checks for one hour of treadmill cardio plus 5–6 exercises, 16–20 working sets, rep ranges and 60–90 minutes per strength session. These thresholds apply only to the benchmark. Review the movement choices and training volume separately. Keep the full log for Gradle or provider failures. If the report writer fails, the PLANNER lines can still identify which cases ran.
 
 ## Test a flexible training split
 

@@ -5,8 +5,9 @@ import com.pjarek.gym.model.Tracking
 import com.pjarek.gym.repository.ExerciseRepository
 import com.pjarek.gym.repository.WorkoutRepository
 import com.pjarek.gym.service.PlanningModel
-import com.pjarek.gym.service.flexibleGymRequest
 import com.pjarek.gym.service.RoutinePlanner
+import com.pjarek.gym.service.flexibleGymRequest
+import com.pjarek.gym.service.movementFamily
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.time.Instant
@@ -198,7 +199,17 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         assertEquals(3600, treadmill.plan.targetSeconds)
         draft.days.drop(1).forEach { day ->
             assertTrue(day.minutes in 60L..90L)
+            assertTrue(day.items.size in 5..6)
+            assertTrue(day.items.sumOf { it.plan.sets } in 16..20)
+            assertEquals(day.items.size, day.items.distinctBy { movementFamily(it.name) }.size)
             assertTrue(day.items.none { it.plan.tracking.timed })
+            val compound = day.items.map { catalog.find(it.id)["mechanic"] == "compound" }
+            assertTrue(compound.first())
+            assertEquals(compound.sortedDescending(), compound)
+            day.items.forEachIndexed { index, item ->
+                assertTrue(item.plan.minReps!! < item.plan.maxReps!!)
+                assertTrue(item.plan.rest in if (compound[index]) 120..180 else 60..90)
+            }
             val muscles = day.items.map { catalog.find(it.id)["primary_muscles"] }
             assertTrue(muscles.any { it in setOf("quadriceps", "hamstrings", "glutes", "calves") })
             assertTrue(muscles.any { it in setOf("chest", "shoulders", "lats", "middle back") })
@@ -214,6 +225,7 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         submit("generate", revision(), *fields.toTypedArray()).andExpect(flash().attributeCount(0))
         val preview = page().response.contentAsString
         assertTrue("Dumbbell Bench Press" in preview && "Legs" in preview)
+        assertTrue("working sets" in preview && "10 min warm-up" in preview && "2 min between exercises" in preview)
         submit("day", revision(), "day" to "0").andExpect(flash().attributeCount(0))
         submit("save").andExpect(redirectedUrlPattern("/routines/*"))
         assertEquals(3600, jdbc.queryForObject("""SELECT i.target_seconds FROM routine_item i

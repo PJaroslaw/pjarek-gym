@@ -7,9 +7,11 @@ import com.pjarek.gym.model.TrainingBrief
 
 internal data class PlannerChoice(
     val id: Long, val name: String, val tracking: Tracking,
-    val familiar: Boolean, val family: String, val primary: Set<String>, val priority: Relevance
+    val familiar: Boolean, val family: String, val primary: Set<String>, val priority: Relevance,
+    val compound: Boolean = false
 ) {
     val key = movement(name)
+    val mainLift = compound && family in setOf("chest press", "row", "pull-up", "pulldown", "squat", "leg press", "deadlift")
 
     fun item(input: PlanInput) = DraftItem(id, name, input.plan(tracking))
 
@@ -18,6 +20,12 @@ internal data class PlannerChoice(
         rest = if (this@PlannerChoice.tracking == Tracking.TIMED) 30 else 60
     })
 }
+
+private val basicFamilies = setOf(
+    "chest press", "shoulder press", "lateral raise", "triceps extension", "chest fly", "push-up", "dip",
+    "pull-up", "pulldown", "row", "shrug", "arm curl", "pullover", "squat", "leg press", "deadlift",
+    "hip extension", "leg curl", "leg extension", "calf raise", "lunge", "step-up"
+)
 
 internal class PlannerChoices(
     private val search: ExerciseSearchService,
@@ -45,10 +53,12 @@ internal class PlannerChoices(
             if (!brief.allows(row, type)) return@mapNotNull null
             val name = row["name"].toString()
             val family = movementFamily(name)
-            if (!required && !focus.allowsSuggestion(name, family, row["difficulty"].toString())) return@mapNotNull null
+            if (!required && !focus.allowsSuggestion(name, family, row["difficulty"].toString(),
+                    row["category"].toString())) return@mapNotNull null
             val primary = row["primary_muscles"].toString().terms().toSet()
             if (!required && focus.movementSplit && primary.none { it in focus.muscles }) return@mapNotNull null
-            PlannerChoice(id, name, type, id in recent, family, primary, focus.relevance(family, primary))
+            PlannerChoice(id, name, type, id in recent, family, primary, focus.relevance(family, primary),
+                row["mechanic"] == "compound")
         }.sortedWith(compareBy<PlannerChoice> { it.key in alreadyChosen }.thenByDescending { it.familiar })
     }
 
@@ -81,11 +91,16 @@ internal class PlannerChoices(
         }
         val ordered = pool.distinctBy { it.key }.sortedWith(
             compareByDescending<PlannerChoice> { it.priority }.thenBy { it.key in alreadyChosen }
+                .thenByDescending { it.familiar }.thenByDescending { it.key in focus.preferred }
         )
         val diverse = ordered.filterNot { it.family in used }.distinctBy { it.family }
         val relevant = diverse.filter { it.priority != Relevance.OTHER }
         val enoughSupport = relevant.size >= minimum + 2 && relevant.any { it.priority == Relevance.SUPPORT }
+        val basics = diverse.filter { it.family in basicFamilies }
+        val preferred = basics.filter { it.key in focus.preferred || it.familiar }
         val menu = when {
+            focus.movementSplit && preferred.size >= maxOf(automaticCount(session.minutes).last - fixed.size, minimum) -> preferred
+            focus.movementSplit && basics.size >= minimum -> basics
             diverse.size < minimum -> (diverse + ordered).distinctBy { it.key }.take(minimum)
             focus.balanceDaily && brief.count > 0 && enoughSupport -> relevant
             else -> diverse
@@ -110,6 +125,15 @@ internal class PlannerChoices(
         if (focus.muscles.size > 1) {
             val reserved = fixed.map { fixedMuscles(it.id).terms().toSet() }
             distribute(selected, options.values, reserved)
+            if (focus.movementSplit && selected.none { it.mainLift }) {
+                // Keep muscle coverage while replacing an accessory with a main lift.
+                for (lift in options.values.filter { it.mainLift }) {
+                    val index = selected.indexOfFirst { it.primary == lift.primary }
+                    if (index < 0) continue
+                    selected[index] = lift
+                    break
+                }
+            }
         }
         selected.forEachIndexed { index, choice ->
             val original = items[index]

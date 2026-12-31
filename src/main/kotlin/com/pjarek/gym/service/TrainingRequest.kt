@@ -67,8 +67,9 @@ internal fun JsonNode.toTrainingBrief(request: String): TrainingBrief {
         pattern, path("focuses").toList().map { it.asString("").trim() })
     val dedicated = schedule.sessions.filter { it.cardio }
     if (dedicated.isNotEmpty()) required.removeAll { term -> dedicated.any { it.required in term } }
+    val count = total ?: pattern.total ?: if (schedule.sessions.any { it.kind != "training" }) 0 else int("count")
     return TrainingBrief(request, string("name"), schedule.sessions.size, schedule.sessions.maxOf { it.minutes },
-        total ?: pattern.total ?: if (dedicated.isNotEmpty()) 0 else int("count"), equipment, exclusions.joinToString(),
+        count, equipment, exclusions.joinToString(),
         required.distinctBy { movement(it) }.joinToString(), repeats.containsMatchIn(text),
         minVisits = schedule.visits.first, maxVisits = schedule.visits.last, sessions = schedule.sessions)
 }

@@ -52,7 +52,9 @@ class BuilderController(
         })
         model.addAttribute("locked", draft?.days.orEmpty().any { day -> day.items.any { it.locked } })
         model.addAttribute("days", draft?.days.orEmpty().map { day ->
-            mapOf("name" to day.name, "minutes" to day.minutes, "items" to day.items.map(editor::view))
+            mapOf("name" to day.name, "minutes" to day.minutes, "warmup" to day.warmupMinutes,
+                "sets" to day.items.filterNot { it.plan.tracking.timed }.sumOf { it.plan.sets },
+                "items" to day.items.map(editor::view))
         })
         return "builder"
     }

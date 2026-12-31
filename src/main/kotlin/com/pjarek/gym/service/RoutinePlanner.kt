@@ -169,12 +169,17 @@ class RoutinePlanner(
     private fun buildDay(brief: TrainingBrief, context: String, index: Int, focus: JsonNode, old: DraftDay?,
                          choices: PlannerChoices, blocked: Set<String>, fixed: Map<Int, DraftItem>, change: String): DraftDay {
         val spec = brief.session(index)
-        val autoMinimum = ((spec.minimum + 7) / 8).coerceAtMost(10)
-        val min = maxOf(1, (brief.count.takeIf { it > 0 } ?: autoMinimum) - fixed.size)
-        val max = (if (brief.count == 0) 10 else brief.count) - fixed.size
+        val count = when {
+            brief.count > 0 -> brief.count..brief.count
+            spec.kind == "strength" -> automaticCount(spec.minutes)
+            else -> 1..automaticCount(spec.minutes).last
+        }
+        val min = maxOf(1, count.first - fixed.size)
+        val max = (count.last - fixed.size).coerceAtLeast(0)
+        val compounds = fixed.values.filter { exercises.find(it.id)["mechanic"] == "compound" }.map { it.id }.toSet()
         val name = spec.focus.ifBlank { focus.string("name") }
         if (max == 0 || (brief.count == 0 && old != null && old.items.all { it.locked } && fixed.size == old.items.size)) {
-            return DraftDay(spec.focus.ifBlank { old?.name ?: name }, fixed.values.toList()).useBudget(brief, change, spec.minimum)
+            return DraftDay(spec.focus.ifBlank { old?.name ?: name }, fixed.values.toList()).useBudget(brief, change, spec.minimum, compounds)
         }
         val terms = focus.path("terms")
         require(terms.isArray && terms.size() in 1..10) { "Invalid day outline. Please retry." }
@@ -201,11 +206,11 @@ class RoutinePlanner(
                 Pick $min to ${minOf(max, options.size)} distinct IDs in exercise order.
                 Prefer earlier suitable choices and familiar movements. Keep variety across days.
                 Spread work across all requested muscles, matching the athlete's level.
-                Avoid redundant variations within a session.
-                Aim for 75–90% of the time budget if useful, respecting explicit requests for shorter sessions.
+                Start with conventional compound lifts, then accessories. Avoid redundant variations.
+                Allow up to 10 minutes for warming up and 2 minutes per equipment change.
                 Use target for reps per set (typically 6–15), or seconds per set for TIMED/CARDIO.
                 Use realistic working sets, usually 2–4. Return only the remaining exercises.
-                CARDIO has one set. Usually rest 60–120 seconds between strength sets. Allow 4 seconds per rep and 30s per transition.
+                CARDIO has one set. Rest 120–180s for compounds, 60–90s for isolation. Allow 4 seconds per rep per side.
                 $feedback
                 $menu
             """.trimIndent(), schema)
@@ -219,8 +224,14 @@ class RoutinePlanner(
                 }.toMutableList()
                 require(items.distinctBy { it.id }.size == items.size) { "Choose distinct exercise IDs." }
                 choices.balance(items, options, fixed.values) { exercises.find(it)["primary_muscles"].toString() }
+                val lifts = compounds + items.filter { options.getValue(it.id).compound }.map { it.id }
+                if (items.none { it.plan.tracking.timed }) {
+                    items.sortWith(compareByDescending<DraftItem> { options.getValue(it.id).mainLift }
+                        .thenByDescending { it.id in lifts })
+                }
                 fixed.forEach { (slot, item) -> items.add(slot.coerceAtMost(items.size), item) }
-                return DraftDay(name, items).useBudget(brief, change, spec.minimum).also { rules.day(brief, it, spec) }
+                return DraftDay(name, items).useBudget(brief, change, spec.minimum, lifts)
+                    .also { rules.day(brief, it, spec) }
             } catch (error: IllegalArgumentException) {
                 if (attempt == 1) throw error
                 feedback = "Correct this issue: ${error.message}"

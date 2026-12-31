@@ -20,6 +20,8 @@ class TrainingScheduleTest {
         assertEquals(2..3, brief.minVisits..brief.maxVisits)
         assertEquals(3, brief.days)
         assertEquals(0, brief.count)
+        assertEquals(0, guess.toTrainingBrief("Push pull legs, three days a week. 60–90 minutes.").count)
+        assertEquals(7, guess.toTrainingBrief("Push pull legs. Seven exercises per session.").count)
         assertEquals(90, brief.minutes)
         assertEquals("", brief.include)
         assertEquals("", brief.equipment)
