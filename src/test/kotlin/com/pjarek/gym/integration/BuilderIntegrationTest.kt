@@ -5,6 +5,7 @@ import com.pjarek.gym.model.Tracking
 import com.pjarek.gym.repository.ExerciseRepository
 import com.pjarek.gym.repository.WorkoutRepository
 import com.pjarek.gym.service.PlanningModel
+import com.pjarek.gym.service.RoutinePlanner
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.time.Instant
@@ -31,6 +32,7 @@ import tools.jackson.databind.json.JsonMapper
 
 class BuilderIntegrationTest : IntegrationTestSupport() {
     @MockitoBean lateinit var model: PlanningModel
+    @Autowired lateinit var planner: RoutinePlanner
     @Autowired lateinit var catalog: ExerciseRepository
     @Autowired lateinit var workouts: WorkoutRepository
     @Autowired lateinit var mapper: JsonMapper
@@ -62,7 +64,7 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         val outline = mapper.readTree("""{"days":[{"name":"Core","terms":["plank"]}]}""")
         `when`(model.ask(anyString(), anyMap())).thenReturn(
             mapper.readTree("""{"name":"Home","days":1,"minutes":20,"count":1,"unique":false}"""),
-            outline, mapper.readTree("""{"items":[{"id":$id,"sets":2,"rest":15,"seconds":30}]}"""), outline
+            outline, mapper.readTree("""{"items":[{"id":$id,"sets":2,"rest":15,"target":30}]}"""), outline
         )
         mockMvc.perform(get("/routines").with(athlete)).andExpect(content().string(containsString("Create with AI")))
         assertPostFormsHaveOneCsrfToken(page().response.contentAsString)
@@ -121,5 +123,42 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         upload("invalid".toByteArray()).andExpect(flash().attributeExists("errorMessage"))
         assertEquals(before, revision())
         assertTrue(page().response.contentAsString.contains("Plank"))
+    }
+
+    @Test
+    fun `incomplete suggestions still leave space for required and timed exercises`() {
+        val owner = UUID.randomUUID()
+        `when`(model.ask(anyString(), anyMap())).thenAnswer { invocation ->
+            val properties = mapper.readTree(mapper.writeValueAsString(invocation.arguments[1])).path("properties")
+            when {
+                properties.has("count") -> mapper.readTree("""{"name":"Plan","days":1,"minutes":15,"count":3,
+                    "equipment":"","exclude":"jumping, deadlift, bodyweight","include":"core, angle"}""")
+                properties.has("days") -> mapper.readTree("""{"days":[{"name":"A","terms":["plank","squat","press","row"]}]}""")
+                else -> {
+                    val items = properties.path("items")
+                    val ids = items.path("items").path("properties").path("id").path("enum").toList()
+                    val response = ids.take(items.path("minItems").asInt()).map {
+                        mapOf("id" to it.asLong(), "sets" to 1, "target" to 1, "rest" to 30)
+                    }
+                    mapper.readTree(mapper.writeValueAsString(mapOf("items" to response)))
+                }
+            }
+        }
+        val assisted = planner.generate(owner, planner.interpret("Include assisted pull-ups. Three exercises per day."))
+        val first = assisted.days.single().items.first()
+        assertTrue(first.name.contains("pull", true))
+        assertTrue(first.plan.tracking in setOf(Tracking.BAND, Tracking.ASSISTED))
+        val home = planner.generate(owner, planner.interpret("No equipment or jumping. Four exercises per day. 25 minutes."))
+        assertEquals(4, home.days.single().items.size)
+        home.days.single().items.forEach {
+            assertEquals("body only", catalog.find(it.id)["equipment"])
+            assertTrue(it.plan.targetSeconds != 1 && it.plan.maxReps != 1)
+        }
+        val mixed = planner.interpret("Every day start with a 10 minute treadmill run, then two strength exercises and finish with a timed core hold.")
+        val items = planner.generate(owner, mixed).days.single().items
+        assertEquals(4, items.size)
+        assertEquals(600, items.first().plan.targetSeconds)
+        assertTrue(items.subList(1, 3).none { it.plan.tracking.timed })
+        assertEquals(Tracking.TIMED, items.last().plan.tracking)
     }
 }

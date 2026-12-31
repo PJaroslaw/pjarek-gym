@@ -43,6 +43,54 @@ class PlanningTest {
     private val plank = DraftItem(4, "Plank", ExercisePlan(Tracking.TIMED, 2, null, null, 60, 30))
     private val row = mapOf("id" to 4L, "name" to "Plank", "equipment" to "body only")
 
+    private val modelGuess = JsonMapper.builder().build().readTree("""
+        {"name":"Core","days":4,"minutes":15,"count":3,"equipment":"",
+         "exclude":"jumping, deadlift, bodyweight","include":"angle, core","unique":true}
+    """)
+
+    @Test
+    fun `explicit numbers and equipment override invented restrictions`() {
+        val result = modelGuess.toTrainingBrief("Two days. No equipment or furniture or jumping. Four exercises per day. 25 minutes.")
+        assertEquals(2, result.days)
+        assertEquals(4, result.count)
+        assertEquals(25, result.minutes)
+        assertEquals("body only", result.equipment)
+        assertEquals("jumping", result.exclude)
+        assertTrue(result.include.isBlank())
+        assertFalse(result.unique)
+        assertTrue(result.allows(row, Tracking.TIMED))
+        assertFalse(result.allows(row + ("name" to "Hanging Leg Raise"), Tracking.BODYWEIGHT))
+        assertFalse(result.allows(row + ("equipment" to "machine"), Tracking.CARDIO))
+    }
+
+    @Test
+    fun `goals do not become required movements and explicit no repeats survives extraction`() {
+        val result = modelGuess.toTrainingBrief("Chest and shoulders at a full gym. No repeats across days or bodyweight.")
+        assertTrue(result.unique)
+        assertEquals("bodyweight", result.exclude)
+        assertEquals("", result.include)
+        assertFalse(result.allows(row, Tracking.TIMED))
+        val required = modelGuess.toTrainingBrief("Include assisted pull-ups. No deadlifts or bench presses.")
+        assertEquals("assisted pull-up", required.include)
+        assertFalse(required.allows(row + ("name" to "Dumbbell Bench Press"), Tracking.WEIGHTED))
+        assertFalse(required.allows(row + ("name" to "Romanian Deadlift"), Tracking.WEIGHTED))
+    }
+
+    @Test
+    fun `duration of an opening run is separate from the session budget`() {
+        val request = "Start every workout with a 12-minute treadmill run, then two strength exercises and finish with a timed core hold."
+        val result = modelGuess.toTrainingBrief(request)
+        assertEquals(4, result.count)
+        val pattern = DayPattern.reviewed(result)
+        assertEquals(720, pattern.runSeconds)
+        assertEquals(45, result.minutes)
+        assertEquals(35, modelGuess.toTrainingBrief("$request 35 minutes per session.").minutes)
+        assertTrue(pattern.coreFinish)
+        assertThrows(IllegalArgumentException::class.java) { rules.day(result.copy(count = 1), DraftDay("Wrong", listOf(plank))) }
+        val edited = result.copy(include = "", count = 1)
+        rules.day(edited, DraftDay("Updated", listOf(plank)))
+    }
+
     @Test
     fun `checks aliases exclusions assistance and time including transitions`() {
         assertEquals(movement("Flat Dumbbell Press"), movement("Dumbbell Bench Press"))
@@ -83,7 +131,7 @@ class PlanningTest {
         val responses = ArrayDeque(listOf(
             """{"days":[{"name":"Core","terms":["plank"]}]}""",
             """{"items":[{"id":99}]}""",
-            """{"items":[{"id":4,"sets":2,"seconds":60,"rest":30,"reps":1}]}""",
+            """{"items":[{"id":4,"sets":2,"target":60,"rest":30}]}""",
             "malformed"
         ))
         val requests = mutableListOf<String>()

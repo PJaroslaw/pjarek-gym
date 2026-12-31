@@ -72,6 +72,8 @@ Users can select KG or LB display and LIGHT, DARK, or SYSTEM appearance in Setti
 
 When enabled, open **Routines → Create with AI**. Describe your goals, experience and limitations, then review the proposed name, schedule and restrictions. Use catalog equipment names such as `body only`, `machine`, `bands`, `cable`, `barbell` and `dumbbell`. Blank equipment permits all categories. The count includes warm-ups and timed exercises. Zero lets the planner choose.
 
+Check the suggested fields carefully. “No equipment” selects `body only`. The planner reserves required movements such as assisted pull-ups before selecting other exercises. For a request like “Start every day with a 10-minute treadmill run, then two strength exercises and finish with a timed core hold,” keep `treadmill, timed core` in **Required movements** to repeat the opening and finish each day. Remove a term to release that position. Choose a count that includes both activities.
+
 Before saving, check the exercise order, tracking, targets and time estimates. **Edit or replace** uses the same fuzzy picker and plan fields as saved routines. Lock movements you want to keep when regenerating a day or refining the week. Enter a follow-up request in **Refine or regenerate the week** and update any conflicting limits in the form. Regeneration can take several model calls. A failed request leaves your last draft available.
 
 There is one temporary draft per signed-in session. Discard it to start over. **Save routine** creates a regular routine. Leaving the page does not start a workout or save a routine. Signing out ends the session and clears unsaved work.

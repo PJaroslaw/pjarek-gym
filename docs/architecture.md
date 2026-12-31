@@ -32,7 +32,11 @@ For schema details and migration rules, see [Data and migrations](data-and-migra
 
 ## Routine generation
 
-`RoutinePlanner` asks for editable preferences, then a split and short search terms. Each day uses up to 30 interleaved results from the shared fuzzy library search. The provider receives the goal, rules and shortlisted IDs and names with tracking defaults. The catalog stays in PostgreSQL. The app resolves IDs locally and rejects unknown choices. It retries an invalid day once with feedback and the original constraints.
+`RoutinePlanner` asks for editable preferences, then a split and short search terms. The app checks model-proposed exclusions and inclusions against the request. It recognizes common English phrases for equipment, repeat policy, counts and ordered activities. The reviewed fields control generation. Unsupported phrasing can still require manual corrections.
+
+`PlannerChoices` reserves matching catalog entries for required exercises before filling remaining positions. A request for a daily treadmill run first and a timed core hold last reserves both ends of each day. Strength slots use rep-based strength categories. Each day uses up to 30 interleaved results from the shared fuzzy library search, prioritizing unselected movements. The model supplies one target per exercise, interpreted as reps or seconds according to tracking. For a generated one-set, one-rep placeholder the app uses the normal three sets of 8–12 reps. For a one-second placeholder it uses 30 seconds for holds or five minutes for cardio. These defaults do not affect manually entered plans or imports.
+
+The provider receives the goal, rules and shortlisted IDs and names with tracking defaults. The catalog stays in PostgreSQL. The app resolves IDs locally and rejects unknown choices. It retries an invalid day once with feedback and the original constraints.
 
 `DraftRules` checks counts, allowed equipment categories, exclusion and inclusion terms, repeated IDs and some common movement aliases. Time estimates assume four seconds per rep at the top of the range, the actual duration for timed sets, the planned rest between sets and 30 seconds per transition. They exclude warm-up and equipment queues. Free-text goals, exercise order and movement equivalence beyond the known aliases still need human review.
 

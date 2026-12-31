@@ -41,8 +41,12 @@ Kotlin sources are under `src/main/kotlin/com/pjarek/gym`. Put HTTP adapters in 
 
 ## Evaluate a local model
 
-With Docker and a running Ollama instance, run the following from the repository root. This opt-in suite uses the disposable PostgreSQL catalog. It sends four synthetic training requests and reports elapsed time and plans in the Gradle test report. Compare results across runs, including exercise order and variety. The normal tests use a local HTTP stub.
+With Java 25, Docker and a running Ollama instance, run the following from the repository root. This opt-in suite uses the disposable PostgreSQL catalog. It sends four synthetic training requests and reports elapsed time and plans in the Gradle test report. Compare results across runs, including exercise order and variety. The normal tests use a local HTTP stub.
 
 ```sh
-APP_AI_URL=http://127.0.0.1:11434 RUN_PLANNER_BENCHMARK=true ./gradlew integrationTest --tests '*PlannerBenchmarkIntegrationTest' --rerun-tasks --info
+bash scripts/benchmark-planner.sh
 ```
+
+The Linux helper uses `flock` to prevent overlapping benchmark runs in one checkout. It defaults to `http://127.0.0.1:11434` and `qwen3:4b-instruct`. Set `APP_AI_URL` or `APP_AI_MODEL` to override them. It prints the case results and saves full Gradle output to a timestamped log. On systems without `flock`, invoke Gradle directly with `APP_AI_URL=http://127.0.0.1:11434 RUN_PLANNER_BENCHMARK=true ./gradlew integrationTest --tests '*PlannerBenchmarkIntegrationTest' --rerun --info`.
+
+Run one Gradle test invocation at a time in a checkout. Each case prints its request, the interpreted preferences, any completed plan and a timed PASS or FAIL line. The elapsed time includes model loading when needed. Four passes confirm the checked constraints for that run. Review the movement choices and training volume separately. Keep the full log for Gradle or provider failures. If the report writer fails, the PLANNER lines can still identify which cases ran.

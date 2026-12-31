@@ -1,6 +1,7 @@
 package com.pjarek.gym.integration
 
 import com.pjarek.gym.model.Tracking
+import com.pjarek.gym.model.TrainingDraft
 import com.pjarek.gym.service.RoutinePlanner
 import java.util.UUID
 import org.junit.jupiter.api.Assertions.*
@@ -22,11 +23,33 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
     ])
     fun benchmark(request: String) {
         val start = System.nanoTime()
-        val brief = planner.interpret("Three days per week. $request")
-        val draft = planner.generate(UUID.randomUUID(), brief)
-        println("${(System.nanoTime() - start) / 1_000_000} ms: $draft")
+        fun elapsed() = (System.nanoTime() - start) / 1_000_000
+        println("PLANNER request $request")
+        try {
+            val brief = planner.interpret("Three days per week. $request")
+            println("PLANNER brief ${elapsed()}ms days=${brief.days} count=${brief.count} minutes=${brief.minutes} " +
+                "equipment=[${brief.equipment}] include=[${brief.include}] exclude=[${brief.exclude}] unique=${brief.unique}")
+            val draft = planner.generate(UUID.randomUUID(), brief)
+            draft.days.forEach { day ->
+                val items = day.items.joinToString(" | ") { item ->
+                    val target = item.plan.targetSeconds?.let { "${it}s" } ?: "${item.plan.minReps}–${item.plan.maxReps} reps"
+                    "${item.name} (${item.plan.tracking}) ${item.plan.sets} x $target"
+                }
+                println("PLANNER ${day.name} ~${day.minutes}min $items")
+            }
+            verify(request, draft)
+            println("PLANNER PASS ${elapsed()}ms")
+        } catch (error: Throwable) {
+            println("PLANNER FAIL ${elapsed()}ms ${error.message}")
+            throw error
+        }
+    }
+
+    private fun verify(request: String, draft: TrainingDraft) {
         assertEquals(3, draft.days.size)
         val items = draft.days.flatMap { it.items }
+        assertTrue(items.none { it.plan.targetSeconds == 1 || (it.plan.sets == 1 && it.plan.maxReps == 1) },
+            "Found a one-second or single-rep placeholder")
         when {
             request.startsWith("Intermediate") -> {
                 assertTrue(draft.days.all { it.items.size == 5 && it.minutes <= 45 })
@@ -35,6 +58,7 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
             }
             request.startsWith("Beginner") -> {
                 assertTrue(draft.days.all { it.items.size == 4 && it.minutes <= 25 })
+                assertEquals("body only", draft.brief.equipment)
                 assertTrue(items.none { it.plan.tracking == Tracking.WEIGHTED || it.name.contains("jump", true) })
             }
             request.startsWith("Advanced") -> {

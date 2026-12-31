@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service
 
 internal fun String.terms() = split(',').map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct()
 
-private fun String.compact() = lowercase().replace(Regex("[^a-z0-9]"), "").replace(Regex("(?<!s)s$"), "")
+private fun String.compact() = lowercase().replace(Regex("[^a-z0-9]"), "").replace(Regex("presses$"), "press").replace(Regex("(?<!s)s$"), "")
 
 internal fun movement(name: String): String {
     val key = name.compact()
@@ -27,7 +27,8 @@ internal fun matchesTerm(term: String, name: String, tracking: Tracking): Boolea
     val candidate = name.compact()
     return when (key) {
         "assistedpullup" -> "pullup" in candidate && tracking in listOf(Tracking.ASSISTED, Tracking.BAND)
-        "bodyweight" -> tracking.bodyweight
+        "timedcore" -> tracking == Tracking.TIMED && listOf("plank", "hollowhold", "sidebridge").any { it in candidate }
+        "bodyweight" -> tracking.bodyweight || "bodyweight" in candidate
         "jump", "jumping" -> listOf("jump", "plyo", "burpee", "hop", "skipping").any { it in candidate }
         else -> key.isNotBlank() && (key in candidate || movement(term) == movement(name))
     }
@@ -45,8 +46,11 @@ internal fun TrainingBrief.allows(row: Map<String, Any?>, tracking: Tracking): B
     if (allowed == listOf("body only") && needsProp.containsMatchIn(name)) return false
     if (allowed.isNotEmpty() && gear !in allowed) return false
     if (allowed == listOf("body only") && (tracking !in listOf(Tracking.BODYWEIGHT, Tracking.TIMED, Tracking.CARDIO) ||
-            Regex("pull.?up|chin.?up|bench|chair|bar |suspend|box |dip\\b|ball", RegexOption.IGNORE_CASE).containsMatchIn(name))) return false
-    return exclude.terms().none { it == gear || matchesTerm(it, name, tracking) }
+            Regex("pull.?up|chin.?up|bench|chair|bar |suspend|box |hanging|dumbbell|towel|elevated|dip\\b|ball", RegexOption.IGNORE_CASE).containsMatchIn(name))) return false
+    return exclude.terms().none {
+        it == gear || (it == "bodyweight" && gear == "body only") ||
+            (it in setOf("jump", "jumping") && row["category"] == "plyometrics") || matchesTerm(it, name, tracking)
+    }
 }
 
 internal fun ExercisePlan.checked(): ExercisePlan {
@@ -70,6 +74,18 @@ class DraftRules(private val exercises: ExerciseRepository) {
         }
         require(brief.count == 0 || day.items.size == brief.count) { "Use exactly ${brief.count} exercises per day." }
         require(day.items.map { movement(it.name) }.distinct().size == day.items.size) { "Repeated exercise in ${day.name}." }
+        val pattern = DayPattern.reviewed(brief)
+        pattern.runSeconds?.let { seconds ->
+            val first = day.items.first()
+            require(first.plan.tracking == Tracking.CARDIO && first.plan.targetSeconds == seconds &&
+                first.name.contains("treadmill", true) && first.name.contains("running", true)) {
+                "Start with the requested treadmill run."
+            }
+        }
+        if (pattern.coreFinish) {
+            val last = day.items.last()
+            require(matchesTerm("timed core", last.name, last.plan.tracking)) { "Finish with a timed core hold." }
+        }
         day.items.forEach { it.plan.checked() }
         require(day.minutes <= brief.minutes) { "${day.name} takes about ${day.minutes} minutes. Reduce sets or rest to fit ${brief.minutes} minutes." }
     }
@@ -84,9 +100,18 @@ class DraftRules(private val exercises: ExerciseRepository) {
                 "Choose different exercises across days."
             }
         }
+        val pattern = DayPattern.reviewed(brief)
+        val strengthSlots = if (pattern.strength == null) emptySet() else draft.days.flatMap { day ->
+            day.items.drop(if (pattern.runSeconds == null) 0 else 1).dropLast(if (pattern.coreFinish) 1 else 0)
+        }.toSet()
         for (item in items) {
             require(exercises.active(item.id)) { "${item.name} is no longer available." }
             val row = exercises.find(item.id)
+            if (item in strengthSlots) {
+                require(!item.plan.tracking.timed && row["category"] in strengthCategories) {
+                    "Use a strength movement in place of ${item.name}."
+                }
+            }
             require(row["name"] == item.name && brief.allows(row, item.plan.tracking)) {
                 "${item.name} conflicts with your equipment or exclusions. Check the plan."
             }
