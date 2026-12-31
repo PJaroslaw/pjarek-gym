@@ -1,6 +1,7 @@
 package com.pjarek.gym.controller
 
 import com.pjarek.gym.service.PlanInput
+import com.pjarek.gym.service.RoutinePlanner
 import com.pjarek.gym.service.RoutineService
 import com.pjarek.gym.service.UserAccess
 import jakarta.servlet.http.HttpServletResponse
@@ -17,7 +18,11 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 
 @Controller
-class RoutineController(private val routineService: RoutineService, private val userAccess: UserAccess) {
+class RoutineController(private val routineService: RoutineService, private val userAccess: UserAccess,
+                        private val planner: RoutinePlanner) {
+    @ModelAttribute("planningEnabled")
+    fun planningEnabled() = planner.enabled
+
     @GetMapping("/routines")
     fun routines(@AuthenticationPrincipal user: UserDetails, model: Model): String {
         model.addAttribute("routines", routineService.list(userAccess.userId(user)))

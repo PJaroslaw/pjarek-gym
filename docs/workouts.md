@@ -65,3 +65,11 @@ Finishing a workout marks it complete. The overview and history pages show compl
 ## Accounts and preferences
 
 Users can select KG or LB display and LIGHT, DARK, or SYSTEM appearance in Settings. SYSTEM follows the device preference. An administrator can create accounts with permanent or temporary passwords, reset passwords, enable or disable accounts, and delete accounts. Administrators cannot disable or delete their own account. User data inspection is read-only and uses separate routine and workout detail pages.
+
+## Create with AI
+
+When enabled, open **Routines → Create with AI**. Describe your goals, experience and limitations, then review the proposed name, schedule and restrictions. Use catalog equipment names such as `body only`, `machine`, `bands`, `cable`, `barbell` and `dumbbell`. Blank equipment permits all categories. The count includes warm-ups and timed exercises. Zero lets the planner choose.
+
+Before saving, check the exercise order, tracking, targets and time estimates. **Edit or replace** uses the same fuzzy picker and plan fields as saved routines. Lock movements you want to keep when regenerating a day or refining the week. Enter a follow-up request in **Refine or regenerate the week** and update any conflicting limits in the form. Regeneration can take several model calls. A failed request leaves your last draft available.
+
+There is one temporary draft per signed-in session. Discard it to start over. **Save routine** creates a regular routine. Leaving the page does not start a workout or save a routine. Signing out ends the session and clears unsaved work.

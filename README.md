@@ -54,7 +54,7 @@ Set `APP_PORT` to change the exposed web port. `APP_EXERCISE_SYNC_CRON` sets the
 
 ## Optional routine generation
 
-The local routine planner is disabled by default. See [Ollama setup](docs/operations.md#optional-local-routine-model) and [model evaluation](docs/development.md#evaluate-a-local-model).
+Enable the optional local model and open **Routines → Create with AI** to describe your goals, refine a week and [review the draft](docs/workouts.md#create-with-ai) before saving. Generation is disabled by default. See [Ollama setup](docs/operations.md#optional-local-routine-model) and [model evaluation](docs/development.md#evaluate-a-local-model).
 
 ## Local development
 

@@ -1,0 +1,171 @@
+<main xmlns:th="http://www.thymeleaf.org" class="builder">
+  <a class="back-link" href="/routines">← All routines</a>
+  <div class="page-title">
+    <div>
+      <span class="eyebrow">ROUTINE BUILDER</span>
+      <h1 th:text="${#lists.isEmpty(days) ? 'Create with AI' : brief.name}"></h1>
+      <p
+        th:text="${#lists.isEmpty(days) ? 'Describe your week, check the details, then generate your plan.' : 'Unsaved preview · Check each day before saving your routine.'}"
+      ></p>
+    </div>
+  </div>
+  <form
+    th:if="${brief == null}"
+    class="panel builder-fields"
+    method="post"
+    th:action="@{/routines/builder}"
+    data-planning
+  >
+    <input type="hidden" name="revision" th:value="${revision}" />
+    <label>
+      What would you like to train?
+      <textarea
+        required
+        name="request"
+        rows="5"
+        maxlength="1500"
+        placeholder="Three 45-minute days to improve my pull-ups. Include assisted pull-ups and avoid deadlifts."
+      ></textarea>
+    </label>
+    <small>Your request and shortlisted exercises go to the configured AI provider. Leave out personal details.</small>
+    <button name="action" value="interpret" class="button primary">Review preferences →</button>
+  </form>
+  <details th:if="${brief != null}" class="panel" th:open="${#lists.isEmpty(days)}">
+    <summary th:text="${#lists.isEmpty(days) ? 'Review preferences' : 'Refine or regenerate the week'}"></summary>
+    <form class="builder-fields" method="post" th:action="@{/routines/builder}" data-planning>
+      <input type="hidden" name="revision" th:value="${revision}" />
+      <label>
+        Routine name
+        <input required name="name" maxlength="160" th:value="${brief.name}" />
+      </label>
+      <label>
+        Training goals
+        <textarea required name="request" rows="3" maxlength="1500" th:text="${brief.request}"></textarea>
+      </label>
+      <div class="builder-grid">
+        <label>
+          Days per week
+          <input required type="number" name="days" min="1" max="7" th:value="${brief.days}" />
+        </label>
+        <label>
+          Max minutes per day
+          <input required type="number" name="minutes" min="5" max="180" th:value="${brief.minutes}" />
+        </label>
+        <label>
+          Exercises per day (0 for auto)
+          <input required type="number" name="count" min="0" max="10" th:value="${brief.count}" />
+        </label>
+      </div>
+      <label>
+        Allowed equipment · leave empty for a full gym
+        <input
+          name="equipment"
+          maxlength="200"
+          th:value="${brief.equipment}"
+          placeholder="body only, dumbbell, bands"
+        />
+      </label>
+      <div class="builder-grid">
+        <label>
+          Required movements
+          <input name="include" maxlength="200" th:value="${brief.include}" placeholder="treadmill, plank" />
+        </label>
+        <label>
+          Exclude
+          <input name="exclude" maxlength="200" th:value="${brief.exclude}" placeholder="deadlift, jumping" />
+        </label>
+      </div>
+      <small>Separate terms with commas. Required movements apply to the week.</small>
+      <label class="builder-check">
+        <input type="checkbox" name="unique" value="true" th:checked="${brief.unique}" />
+        Avoid repeats across days
+      </label>
+      <label th:unless="${#lists.isEmpty(days)}">
+        What should change?
+        <textarea
+          name="change"
+          rows="2"
+          maxlength="500"
+          placeholder="Focus more on shoulder strength. Keep my locked exercises."
+        ></textarea>
+        <small>Update the fields above for changes to equipment, days or limits. These take priority.</small>
+      </label>
+      <button
+        class="button primary"
+        name="action"
+        value="generate"
+        th:text="${#lists.isEmpty(days) ? 'Generate routine' : 'Regenerate week'}"
+      ></button>
+    </form>
+  </details>
+  <section class="day-grid">
+    <article class="panel day-card" th:each="day,d : ${days}">
+      <span class="eyebrow" th:text="|DAY ${d.count} · ABOUT ${day.minutes} MIN|"></span>
+      <h2 th:text="${day.name}"></h2>
+      <div class="routine-item-row" th:each="item,i : ${day.items}">
+        <div class="routine-item-main">
+          <span>
+            <strong th:text="${item.name}"></strong>
+            <small
+              th:text="${item.planLabel + (item.tracking == 'CARDIO' ? '' : ' · ' + item.rest_seconds + 's rest')}"
+            ></small>
+          </span>
+          <details class="routine-item-edit">
+            <summary>Edit or replace</summary>
+            <form class="routine-item-edit-form" method="post" th:action="@{/routines/builder}">
+              <input type="hidden" name="revision" th:value="${revision}" />
+              <input type="hidden" name="day" th:value="${d.index}" />
+              <input type="hidden" name="position" th:value="${i.index}" />
+              <label>
+                Exercise
+                <div th:replace="~{fragments/exercise-picker :: picker(null, ${item.id}, ${item.name})}"></div>
+              </label>
+              <div th:replace="~{fragments/tracking :: plan(${item})}"></div>
+              <button class="button secondary small" name="action" value="edit">Update draft</button>
+            </form>
+          </details>
+          <form method="post" th:action="@{/routines/builder}">
+            <input type="hidden" name="revision" th:value="${revision}" />
+            <input type="hidden" name="day" th:value="${d.index}" />
+            <input type="hidden" name="position" th:value="${i.index}" />
+            <button
+              class="button small"
+              name="action"
+              value="lock"
+              th:classappend="${item.locked ? 'primary' : 'secondary'}"
+              th:text="${item.locked ? 'Locked · Unlock' : 'Lock'}"
+            ></button>
+          </form>
+        </div>
+      </div>
+      <form method="post" th:action="@{/routines/builder}" data-planning>
+        <input type="hidden" name="revision" th:value="${revision}" />
+        <input type="hidden" name="day" th:value="${d.index}" />
+        <button class="button secondary full" name="action" value="day">Regenerate this day</button>
+      </form>
+    </article>
+  </section>
+  <form th:unless="${#lists.isEmpty(days)}" method="post" class="panel builder-fields" th:action="@{/routines/builder}">
+    <input type="hidden" name="revision" th:value="${revision}" />
+    <small>Lock exercises to keep them during regeneration. Time estimates include sets, rest and transitions.</small>
+    <button class="button primary" name="action" value="save">Save routine</button>
+  </form>
+  <form
+    th:if="${brief != null}"
+    method="post"
+    th:action="@{/routines/builder}"
+    onsubmit="return confirm('Discard this unsaved draft?');"
+  >
+    <input type="hidden" name="revision" th:value="${revision}" />
+    <button class="button danger-strong small" name="action" value="reset">Discard draft</button>
+  </form>
+  <script>
+    document.querySelectorAll('[data-planning]').forEach((form) => {
+      form.addEventListener('submit', (event) => {
+        if (form.getAttribute('aria-busy')) return event.preventDefault();
+        form.setAttribute('aria-busy', 'true');
+        event.submitter.textContent = 'Planning…';
+      });
+    });
+  </script>
+</main>
