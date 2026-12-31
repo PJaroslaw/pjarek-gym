@@ -52,6 +52,10 @@ docker volume ls
 
 Set `APP_PORT` to change the exposed web port. `APP_EXERCISE_SYNC_CRON` sets the Spring cron schedule (default: Sunday at 04:00), and `APP_EXERCISE_SYNC_ZONE` sets its time zone (default: UTC). Set `APP_EXERCISE_SYNC_ON_STARTUP=false` to skip the initial upstream check; the scheduled checks continue. `APP_EXERCISE_SYNC_URL` can point to a compatible upstream ZIP archive. To create users, sign in as an admin and open **User administration**. New accounts are invite-only. Admins can manage accounts and inspect users' routines and workouts in read-only pages. Personal settings, including weight units and light, dark, or system appearance, are available under **Settings**; system mode follows the device setting.
 
+## Optional routine generation
+
+The local routine planner is disabled by default. See [Ollama setup](docs/operations.md#optional-local-routine-model) and [model evaluation](docs/development.md#evaluate-a-local-model).
+
 ## Local development
 
 Requirements: Java 25 and a PostgreSQL 18 database. Start PostgreSQL, then set:

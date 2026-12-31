@@ -26,3 +26,6 @@ app:
     cron: ${APP_EXERCISE_SYNC_CRON:0 0 4 * * SUN}
     zone: ${APP_EXERCISE_SYNC_ZONE:UTC}
     on-startup: ${APP_EXERCISE_SYNC_ON_STARTUP:true}
+  ai:
+    url: ${APP_AI_URL:}
+    model: ${APP_AI_MODEL:qwen3:4b-instruct}

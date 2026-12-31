@@ -1,0 +1,77 @@
+package com.pjarek.gym.service
+
+import com.pjarek.gym.model.DraftDay
+import com.pjarek.gym.model.DraftItem
+import com.pjarek.gym.model.ExercisePlan
+import com.pjarek.gym.model.Tracking
+import com.pjarek.gym.model.TrainingBrief
+import com.pjarek.gym.model.TrainingDraft
+import com.pjarek.gym.repository.ExerciseRepository
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
+import java.util.UUID
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
+import tools.jackson.databind.json.JsonMapper
+
+class PlanningTest {
+    private val repo = mock(ExerciseRepository::class.java)
+    private val rules = DraftRules(repo)
+    private val brief = TrainingBrief("Get stronger", "Core", 1, 10, 1, "body only", "jumping", "", false)
+    private val plank = DraftItem(4, "Plank", ExercisePlan(Tracking.TIMED, 2, null, null, 60, 30))
+    private val row = mapOf("id" to 4L, "name" to "Plank", "equipment" to "body only")
+
+    @Test
+    fun `checks aliases exclusions assistance and time including transitions`() {
+        assertEquals(movement("Flat Dumbbell Press"), movement("Dumbbell Bench Press"))
+        assertEquals(movement("Lateral Raise (Dumbbell)"), movement("Dumbbell Lateral Raise"))
+        assertTrue(matchesTerm("assisted pull-ups", "Band Assisted Pull-Up", Tracking.BAND))
+        assertFalse(brief.allows(row + ("name" to "Squat Jump"), Tracking.BODYWEIGHT))
+        assertFalse(brief.allows(row + ("equipment" to "machine"), Tracking.TIMED))
+        val run = DraftItem(8, "Running, Treadmill", ExercisePlan(Tracking.CARDIO, 1, null, null, 900, 0))
+        val day = DraftDay("Mixed", listOf(run, plank))
+        assertEquals(18L, day.minutes)
+        assertThrows(IllegalArgumentException::class.java) { rules.day(brief.copy(count = 2), day) }
+        val draft = TrainingDraft(brief.copy(days = 2, unique = true), List(2) { DraftDay("A", listOf(plank)) })
+        assertThrows(IllegalArgumentException::class.java) { rules.validate(draft) }
+        assertThrows(IllegalArgumentException::class.java) { rules.validate(draft.copy(brief = brief.copy(days = 2))) }
+    }
+
+    @Test
+    fun `Ollama gets bounded schema and original request even when repairing an invented ID`() {
+        val mapper = JsonMapper.builder().build()
+        val responses = ArrayDeque(listOf(
+            """{"days":[{"name":"Core","terms":["plank"]}]}""",
+            """{"items":[{"id":99}]}""",
+            """{"items":[{"id":4,"sets":2,"seconds":60,"rest":30,"reps":1}]}""",
+            "malformed"
+        ))
+        val requests = mutableListOf<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/api/chat") { exchange ->
+            requests.add(exchange.requestBody.bufferedReader().readText())
+            val body = mapper.writeValueAsBytes(mapOf("message" to mapOf("content" to responses.removeFirst())))
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        try {
+            val model = PlanningModel(mapper, "http://127.0.0.1:${server.address.port}", "test")
+            val planner = RoutinePlanner(model, ExerciseSearchService(repo), repo, rules)
+            `when`(repo.searchLibrary("plank", listOf("plank"))).thenReturn(listOf(row))
+            `when`(repo.active(4)).thenReturn(true)
+            `when`(repo.find(4)).thenReturn(row)
+            val draft = planner.generate(UUID.randomUUID(), brief)
+            assertEquals(plank, draft.days.single().items.single())
+            assertEquals(3, requests.size)
+            assertTrue(requests.all { "Get stronger" in it && "format" in it })
+            assertTrue("listed exercise IDs" in requests.last())
+            assertThrows(PlanningFailure::class.java) { planner.interpret("More pullups") }
+        } finally {
+            server.stop(0)
+        }
+    }
+}

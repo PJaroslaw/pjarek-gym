@@ -29,3 +29,9 @@ Login, logout, and static assets are public. Other application routes require au
 Spring Security protects POST forms with CSRF tokens. A user given a temporary password must change it before accessing the rest of the app. Passwords have no length cap in the application and are stored through the configured password encoder.
 
 For schema details and migration rules, see [Data and migrations](data-and-migrations.md). For routines, sets, and sessions, see [Workout behavior](workouts.md).
+
+## Routine generation
+
+`RoutinePlanner` asks for editable preferences, then a split and short search terms. Each day uses up to 30 interleaved results from the shared fuzzy library search. The provider receives the goal, rules and shortlisted IDs and names with tracking defaults. The catalog stays in PostgreSQL. The app resolves IDs locally and rejects unknown choices. It retries an invalid day once with feedback and the original constraints.
+
+`DraftRules` checks counts, allowed equipment categories, exclusion and inclusion terms, repeated IDs and some common movement aliases. Time estimates assume four seconds per rep at the top of the range, the actual duration for timed sets, the planned rest between sets and 30 seconds per transition. They exclude warm-up and equipment queues. Free-text goals, exercise order and movement equivalence beyond the known aliases still need human review.
