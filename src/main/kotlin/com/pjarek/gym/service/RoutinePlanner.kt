@@ -2,6 +2,7 @@ package com.pjarek.gym.service
 
 import com.pjarek.gym.model.DraftDay
 import com.pjarek.gym.model.DraftItem
+import com.pjarek.gym.model.SessionSpec
 import com.pjarek.gym.model.TrainingBrief
 import com.pjarek.gym.model.TrainingDraft
 import com.pjarek.gym.repository.ExerciseRepository
@@ -22,6 +23,8 @@ class RoutinePlanner(
         require(request.isNotBlank() && request.length <= 1500) { "Describe your training in up to 1500 characters." }
         val result = model.ask("""
             Extract preferences. name is a short title. Default to 3 days and 45 minutes per day.
+            Give one short focus label per day in focuses. Respect dedicated cardio days and requested splits.
+            Use the upper end of ranges for weekly visits and session minutes. Convert hours to minutes.
             count is total exercises per day, 0 if unspecified. Do not infer missing restrictions.
             Use comma-separated terms or empty strings. equipment is empty for unrestricted or full gym,
             otherwise list ALL allowed categories including body only if allowed. Categories: body only,
@@ -32,7 +35,7 @@ class RoutinePlanner(
             Request: $request
         """.trimIndent(), fields(
             "name" to textField, "days" to number(1, 7), "minutes" to number(5, 180), "count" to number(0, 10),
-            "equipment" to textField, "exclude" to textField, "include" to textField
+            "focuses" to sequenceOfItems(textField, 1, 7), "equipment" to textField, "exclude" to textField, "include" to textField
         ))
         return result.toTrainingBrief(request)
     }
@@ -50,8 +53,12 @@ class RoutinePlanner(
     private fun plan(owner: UUID, brief: TrainingBrief, previous: TrainingDraft?, onlyDay: Int?,
                      change: String, earlier: String?): TrainingDraft {
         require(onlyDay == null || (previous != null && onlyDay in previous.days.indices && previous.brief == brief))
-        require(previous?.days?.drop(brief.days)?.none { day -> day.items.any { it.locked } } != false) {
-            "Unlock exercises before removing their day."
+        require(previous == null || previous.days.size == brief.days || previous.days.none { d -> d.items.any { it.locked } }) {
+            "Unlock exercises before changing the number of sessions."
+        }
+        val cardioCount = brief.sessions.count { it.cardio }
+        require(cardioCount <= brief.maxVisits && (cardioCount == brief.days || cardioCount < brief.maxVisits)) {
+            "The cardio sessions fill all available visits. Increase weekly visits or remove a cardio session."
         }
         val preferences = exercises.preferences(owner)
         val recent = if (brief.personalize) exercises.recentMovements(owner) else emptySet()
@@ -59,30 +66,39 @@ class RoutinePlanner(
             Original goal: ${brief.request}
             Previous change: ${earlier.orEmpty()}
             Latest change: $change
-            These reviewed rules take precedence: ${brief.days} days, at most ${brief.minutes} minutes each,
-            ${if (brief.count == 0) "choose a suitable exercise count" else "exactly ${brief.count} exercises per day"}.
+            The reviewed split takes precedence. ${brief.minVisits}–${brief.maxVisits} visits per week.
             Allowed equipment: ${brief.equipment.ifBlank { "full gym" }}. Exclude: ${brief.exclude}.
-            Required across week: ${brief.include}. No repeats across days: ${brief.unique}.
+            Required across the routine: ${brief.include}. No repeats across sessions: ${brief.unique}.
         """.trimIndent()
-        val split = outline(context, brief, previous, onlyDay)
-        val choices = PlannerChoices(search, brief, preferences, recent, change)
+        val indices = (0 until brief.days).filter { onlyDay == null || it == onlyDay }
+        val training = indices.filterNot { brief.session(it).cardio }
+        val split = if (training.isEmpty()) emptyList() else outline(context, brief, previous, training)
         val pattern = DayPattern.reviewed(brief)
-        val preserved = previous?.days.orEmpty().flatMapIndexed { index, day ->
-            day.items.filter { it.locked || (onlyDay != null && index != onlyDay) }
-        }
-        val planned = preserved.toMutableList()
-        choices.remember(preserved)
+        val planned = previous?.days.orEmpty().flatMapIndexed { index, day ->
+            day.items.filter { it.locked || index !in indices }
+        }.toMutableList()
+        val assigned = brief.sessions.flatMap { it.required.terms() }.toSet()
         val days = (0 until brief.days).map { index ->
             val old = previous?.days?.getOrNull(index)
-            if (onlyDay != null && index != onlyDay) return@map requireNotNull(old)
+            if (index !in indices) return@map requireNotNull(old)
+            val spec = brief.session(index)
+            val daily = brief.copy(minutes = spec.minutes)
+            val choices = PlannerChoices(search, daily, preferences, recent, change, spec)
+            choices.remember(planned)
             val blocked = if (brief.unique) planned.map { movement(it.name) }.toSet() else emptySet()
-            val focus = split[if (onlyDay == null) index else 0]
-            val needed = brief.include.terms().filter { term ->
-                planned.none { matchesTerm(term, it.name, it.plan.tracking) }
+            val day = if (spec.cardio) {
+                val locked = old?.items.orEmpty().filter { it.locked }
+                require(locked.size <= 1) { "Unlock extra movements before switching to a cardio session." }
+                val activity = locked.singleOrNull() ?: choices.reserve(spec.required, blocked, spec.minutes * 60)
+                DraftDay(spec.focus.ifBlank { "Cardio" }, listOf(activity))
+            } else {
+                val needed = brief.include.terms().filter { term ->
+                    term !in assigned && planned.none { matchesTerm(term, it.name, it.plan.tracking) }
+                }
+                val position = training.indexOf(index)
+                val fixed = reserve(daily, pattern, old, choices, blocked, needed, training.size - position, spec)
+                buildDay(daily, context, index, split[position], old, choices, blocked, fixed, change)
             }
-            val fixed = reserve(brief, pattern, old, choices, blocked, needed, if (onlyDay == null) brief.days - index else 1)
-            val day = buildDay(brief, context, index, focus, old, choices, blocked, fixed, change)
-            choices.remember(day.items)
             planned.addAll(day.items)
             day
         }
@@ -90,7 +106,7 @@ class RoutinePlanner(
     }
 
     private fun reserve(brief: TrainingBrief, pattern: DayPattern, old: DraftDay?, choices: PlannerChoices,
-                        blocked: Set<String>, needed: List<String>, daysLeft: Int): Map<Int, DraftItem> {
+                        blocked: Set<String>, needed: List<String>, daysLeft: Int, spec: SessionSpec): Map<Int, DraftItem> {
         val fixed = mutableMapOf<Int, DraftItem>()
         old?.items?.forEachIndexed { index, item -> if (item.locked) fixed[index] = item }
         val capacity = brief.count.takeIf { it > 0 } ?: 10
@@ -108,6 +124,15 @@ class RoutinePlanner(
         }
         pattern.runSeconds?.let { place(0, "treadmill", it) }
         if (pattern.coreFinish) place(capacity - 1, "timed core")
+        for (term in spec.required.terms()) {
+            if (fixed.values.any { matchesTerm(term, it.name, it.plan.tracking) }) continue
+            val slot = (0 until capacity).firstOrNull { it !in fixed }
+            require(slot != null && fixed.size < capacity) { "Increase the exercise count or remove a required movement in ${spec.focus}." }
+            place(slot, term)
+        }
+        require(spec.kind != "strength" || fixed.values.none { it.plan.tracking.timed } || pattern.runSeconds != null || pattern.coreFinish) {
+            "Choose Mixed for ${spec.focus} to include timed movements."
+        }
         val remaining = needed.filter { term -> fixed.values.none { matchesTerm(term, it.name, it.plan.tracking) } }
         val share = (remaining.size + daysLeft - 1) / daysLeft
         val positions = (0 until capacity).filterNot(fixed::containsKey).take(capacity - fixed.size)
@@ -115,15 +140,20 @@ class RoutinePlanner(
         return fixed.toSortedMap()
     }
 
-    private fun outline(context: String, brief: TrainingBrief, previous: TrainingDraft?, onlyDay: Int?): List<JsonNode> {
-        val size = if (onlyDay == null) brief.days else 1
+    private fun outline(context: String, brief: TrainingBrief, previous: TrainingDraft?, training: List<Int>): List<JsonNode> {
+        val size = training.size
+        val order = training.joinToString("\n") { index ->
+            val day = brief.session(index)
+            "Session ${index + 1}: ${day.kind}, ${day.focus.ifBlank { "choose focus" }}, up to ${day.minutes} minutes. Include ${day.required}."
+        }
         val current = previous?.days?.mapIndexed { i, day ->
             "Day ${i + 1}: ${day.items.joinToString { it.name }}"
         }.orEmpty().joinToString("\n")
         val response = model.ask("""
             $context
             Current plan: $current
-            Design $size day(s) ${if (onlyDay == null) "for the week" else "only for day ${onlyDay + 1}"}.
+            Design exactly $size sessions in this order. Omit dedicated cardio days handled separately.
+            $order
             Give each a short name and 4–10 short English search terms for suitable movements or muscles
             in workout order. Support the main goal every day unless a different split was requested.
             For skill progression, include practice and complementary work. Avoid redundant variations.
@@ -138,11 +168,13 @@ class RoutinePlanner(
 
     private fun buildDay(brief: TrainingBrief, context: String, index: Int, focus: JsonNode, old: DraftDay?,
                          choices: PlannerChoices, blocked: Set<String>, fixed: Map<Int, DraftItem>, change: String): DraftDay {
-        val min = maxOf(1, brief.count - fixed.size)
+        val spec = brief.session(index)
+        val autoMinimum = ((spec.minimum + 7) / 8).coerceAtMost(10)
+        val min = maxOf(1, (brief.count.takeIf { it > 0 } ?: autoMinimum) - fixed.size)
         val max = (if (brief.count == 0) 10 else brief.count) - fixed.size
-        val name = focus.string("name")
+        val name = spec.focus.ifBlank { focus.string("name") }
         if (max == 0 || (brief.count == 0 && old != null && old.items.all { it.locked } && fixed.size == old.items.size)) {
-            return DraftDay(old?.name ?: name, fixed.values.toList()).useBudget(brief, change)
+            return DraftDay(spec.focus.ifBlank { old?.name ?: name }, fixed.values.toList()).useBudget(brief, change, spec.minimum)
         }
         val terms = focus.path("terms")
         require(terms.isArray && terms.size() in 1..10) { "Invalid day outline. Please retry." }
@@ -163,7 +195,8 @@ class RoutinePlanner(
         repeat(2) { attempt ->
             val response = model.ask("""
                 $context
-                Day ${index + 1}: $name. Previous: ${old?.items.orEmpty().joinToString { it.name }}
+                Session ${index + 1}: $name (${spec.kind}), ${spec.minimum}–${spec.minutes} minutes.
+                Previous: ${old?.items.orEmpty().joinToString { it.name }}
                 Already fixed in place, do not return these: ${fixed.values.map { it.name to it.seconds }} (seconds).
                 Pick $min to ${minOf(max, options.size)} distinct IDs in exercise order.
                 Prefer earlier suitable choices and familiar movements. Keep variety across days.
@@ -187,7 +220,7 @@ class RoutinePlanner(
                 require(items.distinctBy { it.id }.size == items.size) { "Choose distinct exercise IDs." }
                 choices.balance(items, options, fixed.values) { exercises.find(it)["primary_muscles"].toString() }
                 fixed.forEach { (slot, item) -> items.add(slot.coerceAtMost(items.size), item) }
-                return DraftDay(name, items).useBudget(brief, change).also { rules.day(brief, it) }
+                return DraftDay(name, items).useBudget(brief, change, spec.minimum).also { rules.day(brief, it, spec) }
             } catch (error: IllegalArgumentException) {
                 if (attempt == 1) throw error
                 feedback = "Correct this issue: ${error.message}"

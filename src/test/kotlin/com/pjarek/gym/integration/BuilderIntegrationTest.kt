@@ -5,6 +5,7 @@ import com.pjarek.gym.model.Tracking
 import com.pjarek.gym.repository.ExerciseRepository
 import com.pjarek.gym.repository.WorkoutRepository
 import com.pjarek.gym.service.PlanningModel
+import com.pjarek.gym.service.flexibleGymRequest
 import com.pjarek.gym.service.RoutinePlanner
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -70,7 +71,8 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         assertPostFormsHaveOneCsrfToken(page().response.contentAsString)
         submit("interpret", revision(), "request" to "Train core")
         assertTrue(page().response.contentAsString.contains("Review preferences"))
-        submit("generate", revision(), "request" to "Train core", "name" to "Home", "days" to "1", "minutes" to "20", "count" to "1")
+        submit("generate", revision(), "request" to "Train core", "name" to "Home", "days" to "1", "minutes0" to "20", "kind0" to "training",
+            "minVisits" to "1", "maxVisits" to "1", "count" to "1")
             .andExpect(flash().attributeCount(0))
         val preview = page().response.contentAsString
         assertPostFormsHaveOneCsrfToken(preview)
@@ -160,5 +162,62 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         assertEquals(600, items.first().plan.targetSeconds)
         assertTrue(items.subList(1, 3).none { it.plan.tracking.timed })
         assertEquals(Tracking.TIMED, items.last().plan.tracking)
+    }
+
+    @Test
+    fun `flexible visits preserve a weekly treadmill day and the reviewed strength rotation`() {
+        `when`(model.enabled).thenReturn(true)
+        `when`(model.ask(anyString(), anyMap())).thenAnswer { invocation ->
+            val properties = mapper.readTree(mapper.writeValueAsString(invocation.arguments[1])).path("properties")
+            when {
+                properties.has("count") -> mapper.readTree("""{"name":"Gym","days":3,"minutes":45,"count":0}""")
+                properties.has("days") -> {
+                    val size = properties.path("days").path("minItems").asInt()
+                    val days = List(size) { mapOf("name" to "Mixed", "terms" to listOf("treadmill", "crunch")) }
+                    mapper.readTree(mapper.writeValueAsString(mapOf("days" to days)))
+                }
+                else -> {
+                    val items = properties.path("items")
+                    val ids = items.path("items").path("properties").path("id").path("enum").toList()
+                    val response = ids.take(items.path("minItems").asInt()).map {
+                        mapOf("id" to it.asLong(), "sets" to 3, "target" to 10, "rest" to 60)
+                    }
+                    mapper.readTree(mapper.writeValueAsString(mapOf("items" to response)))
+                }
+            }
+        }
+        submit("interpret", revision(), "request" to flexibleGymRequest).andExpect(flash().attributeCount(0))
+        val html = page().response.contentAsString
+        assertTrue("Push + Legs" in html && "Pull + Legs" in html && "treadmill" in html)
+        assertTrue("data-sessions" in html && "data-rotate" in html)
+        val owner = UUID.randomUUID()
+        val brief = planner.interpret(flexibleGymRequest)
+        val draft = planner.generate(owner, brief)
+        val treadmill = draft.days.first().items.single()
+        assertTrue(treadmill.name.contains("treadmill", true))
+        assertEquals(3600, treadmill.plan.targetSeconds)
+        draft.days.drop(1).forEach { day ->
+            assertTrue(day.minutes in 60L..90L)
+            assertTrue(day.items.none { it.plan.tracking.timed })
+            val muscles = day.items.map { catalog.find(it.id)["primary_muscles"] }
+            assertTrue(muscles.any { it in setOf("quadriceps", "hamstrings", "glutes", "calves") })
+            assertTrue(muscles.any { it in setOf("chest", "shoulders", "lats", "middle back") })
+        }
+        val fields = mutableListOf("name" to "Rotation", "request" to flexibleGymRequest,
+            "count" to "0", "minVisits" to "2", "maxVisits" to "3", "days" to "4",
+            "kind0" to "cardio", "focus0" to "Cardio", "required0" to "treadmill", "minutes0" to "60")
+        for ((i, label) in listOf("Push", "Pull", "Legs").withIndex()) {
+            val n = i + 1
+            fields += listOf("kind$n" to "strength", "focus$n" to label, "minutes$n" to "90", "minimum$n" to "60")
+        }
+        fields += "required1" to "dumbbell bench press"
+        submit("generate", revision(), *fields.toTypedArray()).andExpect(flash().attributeCount(0))
+        val preview = page().response.contentAsString
+        assertTrue("Dumbbell Bench Press" in preview && "Legs" in preview)
+        submit("day", revision(), "day" to "0").andExpect(flash().attributeCount(0))
+        submit("save").andExpect(redirectedUrlPattern("/routines/*"))
+        assertEquals(3600, jdbc.queryForObject("""SELECT i.target_seconds FROM routine_item i
+            JOIN routine_day d ON i.day_id=d.id JOIN routine r ON r.id=d.routine_id
+            JOIN app_user u ON r.owner_id=u.id WHERE u.username='exercise-search-test' AND d.name='Cardio'""", Int::class.java))
     }
 }

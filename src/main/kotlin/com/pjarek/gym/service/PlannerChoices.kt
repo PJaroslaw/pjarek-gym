@@ -1,6 +1,7 @@
 package com.pjarek.gym.service
 
 import com.pjarek.gym.model.DraftItem
+import com.pjarek.gym.model.SessionSpec
 import com.pjarek.gym.model.Tracking
 import com.pjarek.gym.model.TrainingBrief
 
@@ -23,12 +24,13 @@ internal class PlannerChoices(
     private val brief: TrainingBrief,
     private val preferences: Map<Long, Tracking>,
     private val recent: Set<Long>,
-    change: String
+    change: String,
+    private val session: SessionSpec = SessionSpec("", brief.minutes)
 ) {
     private val cache = mutableMapOf<String, List<Map<String, Any?>>>()
     private val pattern = DayPattern.reviewed(brief)
     private val alreadyChosen = mutableSetOf<String>()
-    private val focus = TrainingFocus(brief, change)
+    private val focus = TrainingFocus(brief, change, session)
 
     fun remember(items: List<DraftItem>) {
         alreadyChosen.addAll(items.map { movement(it.name) })
@@ -45,6 +47,7 @@ internal class PlannerChoices(
             val family = movementFamily(name)
             if (!required && !focus.allowsSuggestion(name, family, row["difficulty"].toString())) return@mapNotNull null
             val primary = row["primary_muscles"].toString().terms().toSet()
+            if (!required && focus.movementSplit && primary.none { it in focus.muscles }) return@mapNotNull null
             PlannerChoice(id, name, type, id in recent, family, primary, focus.relevance(family, primary))
         }.sortedWith(compareBy<PlannerChoice> { it.key in alreadyChosen }.thenByDescending { it.familiar })
     }
@@ -53,20 +56,21 @@ internal class PlannerChoices(
         val query = if (term == "timed core") "abdominals" else term.take(100)
         val choice = candidates(query, false, required = true).firstOrNull {
             it.key !in blocked && matchesTerm(term, it.name, it.tracking) &&
-                (seconds == null || (it.tracking == Tracking.CARDIO && it.name.contains("running", true)))
+                (seconds == null || (it.tracking == Tracking.CARDIO && (session.cardio || it.name.contains("running", true))))
         }
         requireNotNull(choice) { "No eligible match for $term. Check allowed equipment and required movements." }
         return choice.defaultItem(seconds)
     }
 
     fun options(terms: List<String>, blocked: Set<String>, fixed: Collection<DraftItem>, minimum: Int): Map<Long, PlannerChoice> {
-        val strength = pattern.strength != null || focus.preferLifts
+        val strength = session.kind == "strength" || pattern.strength != null || focus.preferLifts
         val queries = terms.map { it.trim().lowercase().take(60) }.filter { it.length >= 2 }.distinct()
         val unavailable = blocked + fixed.map { movement(it.name) }
         fun eligible(query: String) = candidates(query, strength).filterNot {
             it.key in unavailable || (focus.assistedPractice && it.family == "pull-up" && it.tracking == Tracking.ADDED)
         }
-        val results = (focus.queries + queries).distinct().map { query ->
+        val sessionQueries = session.focus.lowercase().split(Regex("""[,+/&]""")).map { it.trim().take(60) }.filter { it.length >= 2 }
+        val results = (focus.queries + sessionQueries + queries).distinct().map { query ->
             eligible(query).sortedByDescending { it.priority }.take(12)
         }
         val ranked = (0..11).flatMap { rank -> results.mapNotNull { it.getOrNull(rank) } }

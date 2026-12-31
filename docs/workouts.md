@@ -70,7 +70,13 @@ Users can select KG or LB display and LIGHT, DARK, or SYSTEM appearance in Setti
 
 ## Create with AI
 
-When enabled, open **Routines → Create with AI**. Describe your goals, experience and limitations, then review the proposed name, schedule and restrictions. Use catalog equipment names such as `body only`, `machine`, `bands`, `cable`, `barbell` and `dumbbell`. Blank equipment permits all categories. The count includes warm-ups and timed exercises. Zero lets the planner choose.
+When enabled, open **Routines → Create with AI**. Describe your goals, experience and limitations, then review the proposed name, schedule and restrictions. Use catalog equipment names such as `body only`, `machine`, `bands`, `cable`, `barbell` and `dumbbell`. Blank equipment permits all categories. The exercise count applies to each non-cardio session and includes warm-ups and holds. Zero lets the planner choose.
+
+**Training split** separates weekly visits from the sessions in your routine. For example, ask for 2–3 visits a week, one hour on the treadmill and 1–1.5 hour push, pull and leg workouts. The builder proposes a 60-minute cardio session, Push + Legs and Pull + Legs. Select **Separate push, pull and legs** to use three strength sessions instead. With two weekly visits, do cardio and the next strength session. With three, do cardio and the next two strength sessions. Continue where you left off the following week.
+
+Select **Edit** on a session to change the focus, duration and required movements. **Mixed** allows different exercise types. **Strength** uses rep-based strength exercises. **Cardio** plans one activity for the exact number of minutes entered. A minimum is optional for mixed and strength sessions. The generator checks estimated duration against both bounds. A narrow window, restrictive equipment or too few exercises may prevent a match. Widen the range or use an automatic count to try again.
+
+Add or remove sessions before generating. Unlock all movements to change the number of sessions after generation. The review supports up to seven sessions. Saving creates ordinary routine days with the reviewed exercises and targets. Visit ranges guide the preview only. Choose the day to start on each visit yourself.
 
 Check the suggested fields carefully. “No equipment” selects `body only`. The planner reserves required movements such as assisted pull-ups before selecting other exercises. For a request like “Start every day with a 10-minute treadmill run, then two strength exercises and finish with a timed core hold,” keep `treadmill, timed core` in **Required movements** to repeat the opening and finish each day. Remove a term to release that position. Choose a count that includes both activities.
 
@@ -78,13 +84,13 @@ Mention your experience level in the goal to guide exercise difficulty. For exam
 
 The planner checks unusual reps, sets and rest periods. Include specific targets such as `6x2` or `15 seconds of rest` in the request if you want them. It aims to use roughly three quarters of the time available when practical. Max minutes remains a ceiling. Short sessions are possible, especially with locked exercises, explicit set or rest requests, or timed activities.
 
-Before saving, check the exercise order, tracking, targets and time estimates. **Edit or replace** uses the same fuzzy picker and plan fields as saved routines. Lock movements you want to keep when regenerating a day or refining the week. Enter a follow-up request in **Refine or regenerate the week** and update any conflicting limits in the form. Regeneration can take several model calls. A failed request leaves your last draft available.
+Before saving, check the exercise order, tracking, targets and time estimates. **Edit or replace** uses the same fuzzy picker and plan fields as saved routines. Lock movements you want to keep when regenerating a day or refining the week. Enter a follow-up request in **Refine or regenerate the routine** and update any conflicting limits in the form. Regeneration can take several model calls. A failed request leaves your last draft available.
 
 There is one temporary draft per signed-in session. Discard it to start over. **Save routine** creates a regular routine. Leaving the page does not start a workout or save a routine. Signing out ends the session and clears unsaved work.
 
 ### Import and personalize
 
-To favor familiar exercises, enable **Prefer familiar exercises** before generating a week. The planner gives priority to matches among your 20 most frequently trained exercises over the last 90 days. Only completed workouts with recorded sets count. You can turn it off before regenerating.
+To favor familiar exercises, enable **Prefer familiar exercises** before generating a routine. The planner gives priority to matches among your 20 most frequently trained exercises over the last 90 days. Only completed workouts with recorded sets count. You can turn it off before regenerating.
 
 To import an existing program from an empty builder, expand **Import a text PDF** or **Import a PDF or screenshot**. Choose a file up to 4 MB. PDFs need selectable text, at most six pages and up to 5000 characters. For a scanned page, use a PNG or JPEG screenshot when a vision model is configured. Crop to the routine so the image fits within 4096 pixels per side and six megapixels.
 

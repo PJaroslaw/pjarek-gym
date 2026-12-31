@@ -5,13 +5,13 @@ import com.pjarek.gym.model.ExercisePlan
 import com.pjarek.gym.model.TrainingBrief
 
 private val explicitVolume = Regex(
-    """\b(sets?|reps?|repetitions?|rest\w*|breaks?|circuits?|supersets?|intervals?|deload|recovery|short\w*|quick|light|easy|low volume|less volume|fewer|reduce\w*|under|at most|up to)\b|\d\s*[x×]\s*\d"""
+    """\b(sets?|reps?|repetitions?|rests?(?! (?:is|are|should|will|of the))|breaks?|circuits?|supersets?|intervals?|deload|recovery|short\w*|quick|light|easy|low volume|less volume|fewer|reduce\w*|under|at most|up to)\b|\d\s*[x×]\s*\d"""
 )
 
-internal fun DraftDay.useBudget(brief: TrainingBrief, change: String): DraftDay {
+internal fun DraftDay.useBudget(brief: TrainingBrief, change: String, minimum: Int = 0): DraftDay {
     val request = "${brief.request} $change".lowercase().replace('-', ' ')
     if (items.size < 2 || explicitVolume.containsMatchIn(request)) return this
-    val target = brief.minutes * 60L * 3 / 4
+    val target = maxOf(minimum * 60L, brief.minutes * 60L * 3 / 4)
     val limit = brief.minutes * 60L
     var seconds = items.sumOf { it.seconds } + 30L * (items.size - 1)
     if (seconds >= target) return this
@@ -40,6 +40,10 @@ internal fun DraftDay.useBudget(brief: TrainingBrief, change: String): DraftDay 
     if ("beginner" !in request) {
         improve(working.take(2)) { it.copy(sets = 4) }
         improve(working.filter { adjusted[it].plan.maxReps!! <= 12 }) { it.copy(rest = 120) }
+    }
+    if (seconds < minimum * 60L && "beginner" !in request) {
+        improve(working) { it.copy(rest = 120) }
+        improve(working) { it.copy(sets = 4) }
     }
     return copy(items = adjusted)
 }

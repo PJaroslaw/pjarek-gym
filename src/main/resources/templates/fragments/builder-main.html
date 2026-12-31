@@ -61,8 +61,8 @@
       <button name="action" value="import" class="button secondary">Preview import</button>
     </form>
   </details>
-  <details th:if="${brief != null}" class="panel" th:open="${#lists.isEmpty(days)}">
-    <summary th:text="${#lists.isEmpty(days) ? 'Review preferences' : 'Refine or regenerate the week'}"></summary>
+  <details th:if="${brief != null}" class="panel" th:open="${#lists.isEmpty(days) or review != null}">
+    <summary th:text="${#lists.isEmpty(days) ? 'Review preferences' : 'Refine or regenerate the routine'}"></summary>
     <form class="builder-fields" method="post" th:action="@{/routines/builder}" data-planning>
       <input type="hidden" name="revision" th:value="${revision}" />
       <label>
@@ -73,40 +73,115 @@
         Training goals
         <textarea required name="request" rows="3" maxlength="1500" th:text="${brief.request}"></textarea>
       </label>
-      <div class="builder-grid">
+      <div class="split-header">
+        <h2>Training split</h2>
+        <span class="eyebrow" data-summary></span>
+      </div>
+      <div class="split-pair">
         <label>
-          Days per week
-          <input required type="number" name="days" min="1" max="7" th:value="${brief.days}" />
+          Min visits per week
+          <input required type="number" name="minVisits" min="1" max="7" th:value="${brief.minVisits}" />
         </label>
         <label>
-          Max minutes per day
-          <input required type="number" name="minutes" min="5" max="180" th:value="${brief.minutes}" />
-        </label>
-        <label>
-          Exercises per day (0 for auto)
-          <input required type="number" name="count" min="0" max="10" th:value="${brief.count}" />
+          Max visits per week
+          <input required type="number" name="maxVisits" min="1" max="7" th:value="${brief.maxVisits}" />
         </label>
       </div>
+      <div class="split-advice" role="status" data-guidance></div>
+      <button type="button" class="button secondary" data-rotate hidden>Separate push, pull and legs</button>
+      <input type="hidden" name="days" th:value="${brief.days}" />
+      <div class="split-list" data-sessions>
+        <details class="split-card" th:each="slot, s : ${sessions}">
+          <summary>
+            <span class="split-number" th:text="${s.count}"></span>
+            <span class="split-title">
+              <strong data-title th:text="${slot.focus}"></strong>
+              <small data-description th:text="|${slot.minutes} min · ${slot.required}|"></small>
+            </span>
+            <span class="split-toggle">Edit</span>
+          </summary>
+          <div class="split-options">
+            <div class="split-pair">
+              <label>
+                Type
+                <select data-field="kind" th:name="|kind${s.index}|">
+                  <option value="training" th:selected="${slot.kind == 'training'}">Mixed</option>
+                  <option value="strength" th:selected="${slot.kind == 'strength'}">Strength</option>
+                  <option value="cardio" th:selected="${slot.cardio}">Cardio</option>
+                </select>
+              </label>
+              <label>
+                Focus
+                <input
+                  data-field="focus"
+                  th:name="|focus${s.index}|"
+                  th:value="${slot.focus}"
+                  maxlength="80"
+                  placeholder="Auto"
+                />
+              </label>
+            </div>
+            <div class="split-pair">
+              <label data-lower>
+                Min minutes
+                <input
+                  data-field="minimum"
+                  type="number"
+                  min="5"
+                  max="180"
+                  placeholder="Optional"
+                  th:name="|minimum${s.index}|"
+                  th:value="${slot.minimum > 0 ? slot.minimum : null}"
+                />
+              </label>
+              <label>
+                <span data-duration>Max minutes</span>
+                <input
+                  required
+                  data-field="minutes"
+                  type="number"
+                  min="5"
+                  max="180"
+                  th:name="|minutes${s.index}|"
+                  th:value="${slot.minutes}"
+                />
+              </label>
+            </div>
+            <label>
+              <span data-movements>Required movements</span>
+              <input data-field="required" maxlength="200" th:name="|required${s.index}|" th:value="${slot.required}" />
+            </label>
+            <button type="button" data-remove class="button danger-strong small" th:unless="${locked}">
+              Remove session
+            </button>
+          </div>
+        </details>
+      </div>
+      <button type="button" class="button secondary full" data-add th:unless="${locked}">+ Add session</button>
+      <small th:if="${locked}">Unlock all exercises to add or remove sessions.</small>
+      <small>
+        Separate movements with commas. For cardio, enter one activity and its exact duration. The saved routine
+        contains the sessions. Choose which one to start each visit.
+      </small>
+      <label>
+        Exercises per non-cardio session (0 for auto)
+        <input required type="number" name="count" min="0" max="10" th:value="${brief.count}" />
+      </label>
       <label>
         Allowed equipment · leave empty for a full gym
-        <input
-          name="equipment"
-          maxlength="200"
-          th:value="${brief.equipment}"
-          placeholder="body only, dumbbell, bands"
-        />
+        <input name="equipment" maxlength="200" th:value="${brief.equipment}" />
       </label>
       <div class="builder-grid">
         <label>
-          Required movements
-          <input name="include" maxlength="200" th:value="${brief.include}" placeholder="treadmill, plank" />
+          Required across the routine
+          <input name="include" maxlength="200" th:value="${brief.include}" />
         </label>
         <label>
           Exclude
-          <input name="exclude" maxlength="200" th:value="${brief.exclude}" placeholder="deadlift, jumping" />
+          <input name="exclude" maxlength="200" th:value="${brief.exclude}" />
         </label>
       </div>
-      <small>Separate terms with commas. Required movements apply to the week.</small>
+      <small>Separate terms with commas. Use the split above to assign a movement to a specific session.</small>
       <label class="builder-check">
         <input type="checkbox" name="unique" value="true" th:checked="${brief.unique}" />
         Avoid repeats across days
@@ -133,7 +208,7 @@
         class="button primary"
         name="action"
         value="generate"
-        th:text="${#lists.isEmpty(days) ? 'Generate routine' : 'Regenerate week'}"
+        th:text="${#lists.isEmpty(days) ? 'Generate routine' : 'Regenerate routine'}"
       ></button>
     </form>
   </details>
@@ -198,6 +273,7 @@
     <input type="hidden" name="revision" th:value="${revision}" />
     <button class="button danger-strong small" name="action" value="reset">Discard draft</button>
   </form>
+  <script src="/assets/builder-split.js"></script>
   <script>
     document.querySelectorAll('[data-planning]').forEach((form) => {
       form.addEventListener('submit', (event) => {

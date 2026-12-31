@@ -2,6 +2,7 @@ package com.pjarek.gym.service
 
 import com.pjarek.gym.model.DraftDay
 import com.pjarek.gym.model.ExercisePlan
+import com.pjarek.gym.model.SessionSpec
 import com.pjarek.gym.model.Tracking
 import com.pjarek.gym.model.TrainingBrief
 import com.pjarek.gym.model.TrainingDraft
@@ -68,9 +69,25 @@ internal fun ExercisePlan.checked(): ExercisePlan {
 
 @Service
 class DraftRules(private val exercises: ExerciseRepository) {
-    fun day(brief: TrainingBrief, day: DraftDay) {
+    fun day(brief: TrainingBrief, day: DraftDay, spec: SessionSpec = SessionSpec("", brief.minutes)) {
         require(day.name.isNotBlank() && day.name.length <= 120 && day.items.size in 1..10) {
             "Use a named day with 1–10 exercises."
+        }
+        for (term in spec.required.terms()) {
+            require(day.items.any { matchesTerm(term, it.name, it.plan.tracking) }) {
+                "${day.name} requires $term. Check required movements or unlock conflicting exercises."
+            }
+        }
+        day.items.forEach { it.plan.checked() }
+        if (spec.cardio) {
+            val activity = day.items.singleOrNull()?.plan
+            require(activity?.tracking == Tracking.CARDIO && activity.targetSeconds == spec.minutes * 60) {
+                "Use one ${spec.minutes}-minute cardio activity for ${day.name}."
+            }
+            return
+        }
+        require(day.minutes >= spec.minimum) {
+            "${day.name} takes about ${day.minutes} minutes. Increase the exercise count or lower the ${spec.minimum}-minute minimum."
         }
         require(brief.count == 0 || day.items.size == brief.count) { "Use exactly ${brief.count} exercises per day." }
         require(day.items.map { movement(it.name) }.distinct().size == day.items.size) { "Repeated exercise in ${day.name}." }
@@ -86,14 +103,13 @@ class DraftRules(private val exercises: ExerciseRepository) {
             val last = day.items.last()
             require(matchesTerm("timed core", last.name, last.plan.tracking)) { "Finish with a timed core hold." }
         }
-        day.items.forEach { it.plan.checked() }
-        require(day.minutes <= brief.minutes) { "${day.name} takes about ${day.minutes} minutes. Reduce sets or rest to fit ${brief.minutes} minutes." }
+        require(day.minutes <= spec.minutes) { "${day.name} takes about ${day.minutes} minutes. Reduce sets or rest to fit ${spec.minutes} minutes." }
     }
 
     fun validate(draft: TrainingDraft) {
         val brief = draft.brief
         require(draft.days.size == brief.days) { "Check the number of training days." }
-        draft.days.forEach { day(brief, it) }
+        draft.days.forEachIndexed { index, day -> day(brief, day, brief.session(index)) }
         val items = draft.days.flatMap { it.items }
         if (brief.unique) {
             require(items.distinctBy { it.id }.size == items.size && items.distinctBy { movement(it.name) }.size == items.size) {
@@ -101,7 +117,9 @@ class DraftRules(private val exercises: ExerciseRepository) {
             }
         }
         val pattern = DayPattern.reviewed(brief)
-        val strengthSlots = if (pattern.strength == null) emptySet() else draft.days.flatMap { day ->
+        val strengthSlots = draft.days.flatMapIndexed { index, day ->
+            val spec = brief.session(index)
+            if (spec.cardio || (pattern.strength == null && spec.kind != "strength")) return@flatMapIndexed emptyList()
             day.items.drop(if (pattern.runSeconds == null) 0 else 1).dropLast(if (pattern.coreFinish) 1 else 0)
         }.toSet()
         for (item in items) {

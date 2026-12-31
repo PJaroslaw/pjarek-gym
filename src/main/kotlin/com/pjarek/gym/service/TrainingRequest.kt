@@ -57,12 +57,20 @@ internal fun JsonNode.toTrainingBrief(request: String): TrainingBrief {
     }
     if (pattern.strength != null) required.removeAll { it.contains("strength exercise") }
     val total = text.quantity("exercises? (?:each day|per day|per session|a day|daily)")
-    val minutes = text.quantity("min(?:ute)?s? (?:per (?:day|session|workout)|each session|sessions?|workouts?)")
-        ?: if (pattern.runSeconds == null) text.quantity("minutes?") else null
-    val budget = minutes ?: if (pattern.runSeconds != null) 45 else int("minutes").takeIf { it in 5..180 } ?: 45
-    return TrainingBrief(request, string("name"), text.quantity("days?") ?: int("days"), budget,
-        total ?: pattern.total ?: int("count"), equipment, exclusions.joinToString(),
-        required.distinctBy { movement(it) }.joinToString(), repeats.containsMatchIn(text))
+    val timedText = numberWord.replace(request.lowercase()) { quantities.indexOf(it.value).toString() }
+        .replace(Regex("\\s+"), " ").replace(Regex("""(?<=\d)-(?=min|hour|hr)"""), " ")
+        .replace(Regex("""\b(\d{1,3})\s*(?:hours?|hrs?|h)\s*(\d{1,2})\s*(?:minutes?|mins?|m)\b""")) {
+            "${it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt()} minutes"
+        }
+    val schedule = trainingSchedule(timedText, text.quantity("days?") ?: int("days"),
+        if (pattern.runSeconds != null) 45 else int("minutes").takeIf { it in 5..180 } ?: 45,
+        pattern, path("focuses").toList().map { it.asString("").trim() })
+    val dedicated = schedule.sessions.filter { it.cardio }
+    if (dedicated.isNotEmpty()) required.removeAll { term -> dedicated.any { it.required in term } }
+    return TrainingBrief(request, string("name"), schedule.sessions.size, schedule.sessions.maxOf { it.minutes },
+        total ?: pattern.total ?: if (dedicated.isNotEmpty()) 0 else int("count"), equipment, exclusions.joinToString(),
+        required.distinctBy { movement(it) }.joinToString(), repeats.containsMatchIn(text),
+        minVisits = schedule.visits.first, maxVisits = schedule.visits.last, sessions = schedule.sessions)
 }
 
 internal data class DayPattern(val runSeconds: Int?, val coreFinish: Boolean, val strength: Int?) {

@@ -1,5 +1,6 @@
 package com.pjarek.gym.controller
 
+import com.pjarek.gym.model.SessionSpec
 import com.pjarek.gym.model.TrainingBrief
 import com.pjarek.gym.model.TrainingDraft
 import com.pjarek.gym.service.BuilderSession
@@ -44,7 +45,12 @@ class BuilderController(
         model.addAttribute("provider", importer.provider)
         model.addAttribute("images", importer.supportsImages)
         model.addAttribute("revision", state.revision)
-        model.addAttribute("brief", draft?.brief)
+        val review = model.getAttribute("review") as? TrainingBrief ?: draft?.brief
+        model.addAttribute("brief", review)
+        model.addAttribute("sessions", review?.let { brief ->
+            brief.sessions.ifEmpty { List(brief.days) { SessionSpec(draft?.days?.getOrNull(it)?.name.orEmpty().take(80), brief.minutes) } }
+        })
+        model.addAttribute("locked", draft?.days.orEmpty().any { day -> day.items.any { it.locked } })
         model.addAttribute("days", draft?.days.orEmpty().map { day ->
             mapOf("name" to day.name, "minutes" to day.minutes, "items" to day.items.map(editor::view))
         })
@@ -56,6 +62,7 @@ class BuilderController(
                @RequestParam params: Map<String, String>, @ModelAttribute fields: PlanInput, errors: BindingResult,
                @RequestParam(required = false) source: MultipartFile?, redirect: RedirectAttributes): String {
         val owner = owner(user)
+        var pending: TrainingBrief? = null
         var next = "redirect:/routines/builder"
         try {
             require(!errors.hasErrors()) { "Check the plan fields." }
@@ -66,6 +73,7 @@ class BuilderController(
                     "reset" -> null
                     "generate" -> {
                         val brief = params.brief()
+                        pending = brief
                         val change = params["change"].orEmpty().trim()
                         planner.generate(owner, brief, draft, change = change)
                     }
@@ -82,8 +90,10 @@ class BuilderController(
                 }
             }
         } catch (error: IllegalArgumentException) {
+            pending?.let { redirect.addFlashAttribute("review", it) }
             redirect.addFlashAttribute("errorMessage", error.message)
         } catch (error: PlanningFailure) {
+            pending?.let { redirect.addFlashAttribute("review", it) }
             redirect.addFlashAttribute("errorMessage", error.message)
         }
         return next
@@ -91,9 +101,19 @@ class BuilderController(
 
     private fun Map<String, String>.index(key: String) = requireNotNull(get(key)?.toIntOrNull()) { "Check $key." }
 
-    private fun Map<String, String>.brief() = TrainingBrief(
-        get("request").orEmpty().trim(), get("name").orEmpty().trim(), index("days"), index("minutes"), index("count"),
-        get("equipment").orEmpty().trim(), get("exclude").orEmpty().trim(), get("include").orEmpty().trim(),
-        get("unique") == "true", get("personalize") == "true"
-    )
+    private fun Map<String, String>.brief(): TrainingBrief {
+        val days = index("days")
+        require(days in 1..7) { "Choose 1–7 sessions." }
+        val sessions = List(days) { i ->
+            val kind = get("kind$i").orEmpty()
+            val minutes = index("minutes$i")
+            val minimum = if (kind == "cardio") minutes else if (get("minimum$i").isNullOrBlank()) 0 else index("minimum$i")
+            SessionSpec(get("focus$i").orEmpty().trim(), minutes, minimum, get("required$i").orEmpty().trim().lowercase(), kind)
+        }
+        return TrainingBrief(
+            get("request").orEmpty().trim(), get("name").orEmpty().trim(), days, sessions.maxOf { it.minutes }, index("count"),
+            get("equipment").orEmpty().trim(), get("exclude").orEmpty().trim(), get("include").orEmpty().trim(),
+            get("unique") == "true", get("personalize") == "true", index("minVisits"), index("maxVisits"), sessions
+        )
+    }
 }

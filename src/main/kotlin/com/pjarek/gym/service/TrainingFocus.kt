@@ -1,5 +1,6 @@
 package com.pjarek.gym.service
 
+import com.pjarek.gym.model.SessionSpec
 import com.pjarek.gym.model.TrainingBrief
 
 private val overheadPress = listOf("shoulder", "military", "arnold", "overhead", "pushpress", "cleanandpress",
@@ -51,10 +52,19 @@ private val pullUp = Regex("""\bpull ?ups?\b""")
 private val muscleNames = listOf("chest", "shoulders", "biceps", "triceps", "quadriceps", "hamstrings", "glutes", "lats", "abdominals", "forearms", "traps")
     .associateWith { Regex("""\b${it.removeSuffix("s")}s?\b""") }
 
-internal class TrainingFocus(brief: TrainingBrief, change: String) {
+private val movementGroups = mapOf(
+    "push" to listOf("chest", "shoulders", "triceps"),
+    "pull" to listOf("lats", "middle back", "biceps", "traps"),
+    "legs" to listOf("quadriceps", "hamstrings", "glutes", "calves")
+)
+
+internal class TrainingFocus(brief: TrainingBrief, change: String, session: SessionSpec = SessionSpec("", brief.minutes)) {
     private val original = brief.request.lowercase().replace('-', ' ')
     private val update = change.lowercase().replace('-', ' ')
+    private val groups = session.focus.lowercase().split(Regex("""\W+""")).filter { it in movementGroups }
+    val movementSplit = session.kind == "strength" && groups.isNotEmpty()
     private val goal = when {
+        movementSplit -> session.focus.lowercase()
         update.contains(Regex("""\b(instead|focus|replace|switch|avoid|without|exclude|no)\b""")) -> update
         else -> "$original. $update"
     }.replace(negativeClause, "")
@@ -63,6 +73,7 @@ internal class TrainingFocus(brief: TrainingBrief, change: String) {
     private val experience = level.find(update.replace(negativeClause, ""))?.value
         ?: level.find(original.replace(negativeClause, ""))?.value
     val muscles = buildSet {
+        if (movementSplit) groups.forEach { addAll(movementGroups.getValue(it)) }
         addAll(muscleNames.filterValues { it.containsMatchIn(goal) }.keys)
         if (Regex("""\b(core|abs)\b""").containsMatchIn(goal) && !DayPattern.reviewed(brief).coreFinish) add("abdominals")
         if (pullUps) add("lats")
@@ -70,6 +81,7 @@ internal class TrainingFocus(brief: TrainingBrief, change: String) {
     private val pressing = "chest" in muscles && "shoulders" in muscles
     val balanceDaily = daily && muscles.isNotEmpty()
     val queries = when {
+        movementSplit -> muscles
         pullUps -> listOf("pull up", "lat pulldown", "row", "face pull", "biceps", "abdominals") + muscles
         pressing -> muscles + listOf("bench press", "fly", "shoulder press", "lateral raise", "triceps", "row")
         else -> muscles
