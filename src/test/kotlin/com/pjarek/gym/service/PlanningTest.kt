@@ -79,6 +79,35 @@ class PlanningTest {
     }
 
     @Test
+    fun `Qwen pull-up progression remains a goal alongside required assisted pull-ups`() {
+        val guess = JsonMapper.builder().build().readTree("""
+            {"name":"Pull","days":3,"minutes":45,"count":5,"include":"pull-up progression, assisted pull-up",
+             "exclude":"deadlifts, bench presses"}
+        """)
+        val request = "Three days per week. Intermediate pull-up progression. Include assisted pull-ups. " +
+            "No deadlifts or bench presses. Five exercises each day. 45 minutes."
+        val result = guess.toTrainingBrief(request)
+        assertEquals("assisted pull-up", result.include)
+        assertEquals("deadlifts, bench presses", result.exclude)
+        assertTrue(TrainingFocus(result, "").pullUps)
+        assertTrue(TrainingFocus(result, "").assistedPractice)
+    }
+
+    @Test
+    fun `only explicitly requested movements survive alongside goals and exclusions`() {
+        val guess = JsonMapper.builder().build().readTree("""
+            {"name":"Gym","days":2,"minutes":45,"count":0,
+             "include":"squat, bench press progression, cable row, push-up, deadlift"}
+        """)
+        val request = "Improve my squat. Include cable rows, push-ups and bench press progression. No deadlifts."
+        assertEquals("cable row, push-up", guess.toTrainingBrief(request).include)
+        assertEquals("squat, cable row", guess.toTrainingBrief("Include squats and cable rows.").include)
+        assertEquals("push-up", guess.toTrainingBrief("Push-ups every session. Improve my squat.").include)
+        assertEquals("squat, cable row, push-up", guess.toTrainingBrief("Squats, cable rows and push-ups are required.").include)
+        assertEquals("push-up", guess.toTrainingBrief("Improve my squat and include push-ups.").include)
+    }
+
+    @Test
     fun `duration of an opening run is separate from the session budget`() {
         val request = "Start every workout with a 12-minute treadmill run, then two strength exercises and finish with a timed core hold."
         val result = modelGuess.toTrainingBrief(request)

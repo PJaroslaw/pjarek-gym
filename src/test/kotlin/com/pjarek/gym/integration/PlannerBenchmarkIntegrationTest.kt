@@ -66,6 +66,7 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
             } else planner.interpret("Three days per week. $request")
             println("PLANNER brief ${elapsed()}ms days=${brief.days} count=${brief.count} minutes=${brief.minutes} " +
                 "equipment=[${brief.equipment}] include=[${brief.include}] exclude=[${brief.exclude}] unique=${brief.unique}")
+            if (request.startsWith("Intermediate")) assertEquals("assisted pull-up", brief.include)
             val draft = planner.generate(UUID.randomUUID(), brief)
             draft.days.forEach { day ->
                 val items = day.items.joinToString(" | ") { item ->
@@ -79,7 +80,7 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
                     "${item.name} (${item.plan.tracking}) ${item.plan.sets} x $target (rest ${item.plan.rest}s)"
                 }
                 val sets = day.items.sumOf { it.plan.sets }
-                println("PLANNER ${day.name} ~${day.minutes}min $sets sets | $items")
+                println("PLANNER ${day.name} ~${day.minutes}min sets=$sets | $items")
             }
             verify(request, draft)
             verifyQuality(request, draft)
@@ -91,10 +92,10 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
     }
 
     private fun verifyQuality(request: String, draft: TrainingDraft) {
-        val checks = draft.days.map { day ->
+        val checks = draft.days.mapIndexed { index, day ->
             val groups = day.items.groupBy { movementFamily(it.name) }
             val repeats = groups.filterValues { it.size > 1 }.keys
-            val percent = day.minutes * 100 / draft.brief.minutes
+            val percent = day.minutes * 100 / draft.brief.session(index).minutes
             val exercises = day.items.map { item ->
                 jdbc.queryForMap("SELECT primary_muscles, difficulty FROM exercise WHERE id=?", item.id)
             }

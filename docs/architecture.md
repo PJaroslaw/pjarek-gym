@@ -32,7 +32,7 @@ For schema details and migration rules, see [Data and migrations](data-and-migra
 
 ## Routine generation
 
-`RoutinePlanner` asks for editable preferences and focus labels before generating any exercises. The app checks model-proposed exclusions and inclusions against the request. It recognizes common English phrases for equipment, repeat policy, counts and ordered activities. The reviewed fields control generation. Unsupported phrasing can still require manual corrections.
+`RoutinePlanner` asks for editable preferences and focus labels before generating any exercises. The app checks model-proposed exclusions and inclusions against the request. It looks for inclusion cues within the same sentence as the movement and filters goal phrases such as “pull-up progression” from model-suggested requirements. The original goal still guides exercise selection. It recognizes common English phrases for equipment, repeat policy, counts and ordered activities. The reviewed fields control generation. Unsupported phrasing can still require manual corrections.
 
 `TrainingSchedule` parses weekly visit ranges, compact hour or minute units and common English descriptions of a dedicated cardio day. A `TrainingBrief` separates attendance from the ordered list of `SessionSpec` values. The browser can edit, add or remove sessions. Reviewed session types, duration bounds and required movements control subsequent generation and validation, including one-day retries. Only ordinary routine days and exercise prescriptions persist after saving.
 
