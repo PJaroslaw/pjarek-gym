@@ -42,11 +42,13 @@ class PlanningModel(
     @Value("\${app.ai.provider:ollama}") val provider: String = "ollama",
     @Value("\${app.ai.key:}") private val key: String = "",
     @Value("\${app.ai.vision:}") private val vision: String = "",
-    @Value("\${app.ai.timeout-seconds:90}") private val timeoutSeconds: Long = 90
+    @Value("\${app.ai.timeout-seconds:240}") private val timeoutSeconds: Long = 240,
+    @Value("\${app.ai.keep-alive-minutes:30}") private val keepAliveMinutes: Int = 30
 ) {
     private val logger = LoggerFactory.getLogger(PlanningModel::class.java)
 
     init {
+        require(keepAliveMinutes in 0..1440) { "APP_AI_KEEP_ALIVE_MINUTES must be between 0 and 1440." }
         require(timeoutSeconds in 1..600) { "APP_AI_TIMEOUT_SECONDS must be between 1 and 600." }
     }
 
@@ -89,6 +91,7 @@ class PlanningModel(
             "model" to (if (png == null) model else vision), "stream" to false, "messages" to messages
         )
         if (ollama) {
+            payload["keep_alive"] = "${keepAliveMinutes}m"
             payload["format"] = schema
             payload["options"] = mapOf("temperature" to 0.4, "num_ctx" to 4096, "num_predict" to 1800)
         } else {

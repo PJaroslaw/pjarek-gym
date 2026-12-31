@@ -65,6 +65,7 @@ class RoutineImportTest {
             assertEquals("Bearer example", messages.first())
             val request = mapper.readTree(messages.last())
             assertEquals("vision", request.string("model"))
+            assertFalse(request.has("keep_alive"))
             assertTrue("data:image/png;base64," in messages.last())
             assertEquals("json_schema", request.path("response_format").string("type"))
         } finally {

@@ -66,7 +66,7 @@ class RoutinePlanner(
             Required across week: ${brief.include}. No repeats across days: ${brief.unique}.
         """.trimIndent()
         val split = outline(context, brief, previous, onlyDay)
-        val choices = PlannerChoices(search, brief, preferences, recent)
+        val choices = PlannerChoices(search, brief, preferences, recent, change)
         val pattern = DayPattern.reviewed(brief)
         val preserved = previous?.days.orEmpty().flatMapIndexed { index, day ->
             day.items.filter { it.locked || (onlyDay != null && index != onlyDay) }
@@ -82,7 +82,7 @@ class RoutinePlanner(
                 planned.none { matchesTerm(term, it.name, it.plan.tracking) }
             }
             val fixed = reserve(brief, pattern, old, choices, blocked, needed, if (onlyDay == null) brief.days - index else 1)
-            val day = buildDay(brief, context, index, focus, old, choices, blocked, fixed)
+            val day = buildDay(brief, context, index, focus, old, choices, blocked, fixed, change)
             choices.remember(day.items)
             planned.addAll(day.items)
             day
@@ -126,7 +126,9 @@ class RoutinePlanner(
             Current plan: $current
             Design $size day(s) ${if (onlyDay == null) "for the week" else "only for day ${onlyDay + 1}"}.
             Give each a short name and 4–10 short English search terms for suitable movements or muscles
-            in workout order. Use one or two words per term. Include alternatives. Vary days and balance fatigue.
+            in workout order. Support the main goal every day unless a different split was requested.
+            For skill progression, include practice and complementary work. Avoid redundant variations.
+            Use one or two words per term. Include alternatives. Vary days and balance fatigue.
         """.trimIndent(), fields("days" to sequenceOfItems(fields(
             "name" to textField, "terms" to sequenceOfItems(textField, 1, 10)
         ), size, size)))
@@ -136,17 +138,17 @@ class RoutinePlanner(
     }
 
     private fun buildDay(brief: TrainingBrief, context: String, index: Int, focus: JsonNode, old: DraftDay?,
-                         choices: PlannerChoices, blocked: Set<String>, fixed: Map<Int, DraftItem>): DraftDay {
+                         choices: PlannerChoices, blocked: Set<String>, fixed: Map<Int, DraftItem>, change: String): DraftDay {
         val min = maxOf(1, brief.count - fixed.size)
         val max = (if (brief.count == 0) 10 else brief.count) - fixed.size
         val name = focus.string("name")
         if (max == 0 || (brief.count == 0 && old != null && old.items.all { it.locked } && fixed.size == old.items.size)) {
-            return DraftDay(old?.name ?: name, fixed.values.toList())
+            return DraftDay(old?.name ?: name, fixed.values.toList()).useBudget(brief, change)
         }
         val terms = focus.path("terms")
         require(terms.isArray && terms.size() in 1..10) { "Invalid day outline. Please retry." }
         val options = choices.options(terms.toList().map { it.asString("") },
-            blocked + fixed.values.map { movement(it.name) }, min)
+            blocked, fixed.values, min)
         require(options.size >= min) { "Too few matches for day ${index + 1}. Adjust equipment or exclusions." }
         val menu = options.values.joinToString("\n") {
             val familiar = if (it.familiar) " · familiar" else ""
@@ -165,6 +167,8 @@ class RoutinePlanner(
                 Already fixed in place, do not return these: ${fixed.values.map { it.name to it.seconds }} (seconds).
                 Pick $min to ${minOf(max, options.size)} distinct IDs in exercise order.
                 Prefer earlier suitable choices and familiar movements. Keep variety across days.
+                Choose exercises supporting the main goal. Avoid redundant variations within a session.
+                Aim for 75–90% of the time budget if useful, respecting explicit requests for shorter sessions.
                 Use target for reps per set (typically 6–15), or seconds per set for TIMED/CARDIO.
                 Use realistic working sets, usually 2–4. Return only the remaining exercises.
                 CARDIO has one set. Rest seconds between sets. Allow 4 seconds per rep and 30s per transition.
@@ -179,8 +183,10 @@ class RoutinePlanner(
                     val choice = requireNotNull(options[id]) { "Choose only listed exercise IDs." }
                     choice.item(node.prescription(choice.tracking))
                 }.toMutableList()
+                require(items.distinctBy { it.id }.size == items.size) { "Choose distinct exercise IDs." }
+                choices.balance(items, options, fixed.values)
                 fixed.forEach { (slot, item) -> items.add(slot.coerceAtMost(items.size), item) }
-                return DraftDay(name, items).also { rules.day(brief, it) }
+                return DraftDay(name, items).useBudget(brief, change).also { rules.day(brief, it) }
             } catch (error: IllegalArgumentException) {
                 if (attempt == 1) throw error
                 feedback = "Correct this issue: ${error.message}"

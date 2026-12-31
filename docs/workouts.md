@@ -74,6 +74,8 @@ When enabled, open **Routines → Create with AI**. Describe your goals, experie
 
 Check the suggested fields carefully. “No equipment” selects `body only`. The planner reserves required movements such as assisted pull-ups before selecting other exercises. For a request like “Start every day with a 10-minute treadmill run, then two strength exercises and finish with a timed core hold,” keep `treadmill, timed core` in **Required movements** to repeat the opening and finish each day. Remove a term to release that position. Choose a count that includes both activities.
 
+For common goals such as pull-up progression or core strength, the planner favors relevant movements each day and limits similar variations. It aims to use roughly three quarters of the time available when practical. Max minutes remains a ceiling. Short sessions are possible, especially with locked exercises, explicit set or rest requests, or timed activities.
+
 Before saving, check the exercise order, tracking, targets and time estimates. **Edit or replace** uses the same fuzzy picker and plan fields as saved routines. Lock movements you want to keep when regenerating a day or refining the week. Enter a follow-up request in **Refine or regenerate the week** and update any conflicting limits in the form. Regeneration can take several model calls. A failed request leaves your last draft available.
 
 There is one temporary draft per signed-in session. Discard it to start over. **Save routine** creates a regular routine. Leaving the page does not start a workout or save a routine. Signing out ends the session and clears unsaved work.

@@ -24,10 +24,11 @@ fi
 export APP_AI_PROVIDER=ollama
 export APP_AI_URL="${APP_AI_URL:-http://127.0.0.1:11434}"
 export APP_AI_MODEL="${APP_AI_MODEL:-qwen3:4b-instruct}"
-export APP_AI_TIMEOUT_SECONDS="${APP_AI_TIMEOUT_SECONDS:-180}"
+export APP_AI_TIMEOUT_SECONDS="${APP_AI_TIMEOUT_SECONDS:-240}"
+export APP_AI_KEEP_ALIVE_MINUTES="${APP_AI_KEEP_ALIVE_MINUTES:-30}"
 export RUN_PLANNER_BENCHMARK=true
 log="benchmark-$(date -u +%Y%m%d-%H%M%S).log"
-echo "Running $scenario with $APP_AI_MODEL and a ${APP_AI_TIMEOUT_SECONDS}s timeout per call. Full log in $log"
+echo "Running $scenario with $APP_AI_MODEL and a ${APP_AI_TIMEOUT_SECONDS}s timeout per call and ${APP_AI_KEEP_ALIVE_MINUTES}m keep-alive. Full log in $log"
 
 if ! ./gradlew --no-daemon --max-workers=2 integrationTest \
   --tests "$filter" --rerun --info --stacktrace --console=plain 2>&1 |

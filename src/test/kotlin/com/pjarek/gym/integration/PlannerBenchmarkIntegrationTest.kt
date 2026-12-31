@@ -3,8 +3,10 @@ package com.pjarek.gym.integration
 import com.pjarek.gym.model.Tracking
 import com.pjarek.gym.model.TrainingDraft
 import com.pjarek.gym.service.RoutinePlanner
+import com.pjarek.gym.service.movementFamily
 import java.util.UUID
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
 import org.junit.jupiter.api.MethodOrderer
 import org.junit.jupiter.api.Order
@@ -61,16 +63,47 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
                             else -> "$minReps–$maxReps reps"
                         }
                     }
-                    "${item.name} (${item.plan.tracking}) ${item.plan.sets} x $target"
+                    "${item.name} (${item.plan.tracking}) ${item.plan.sets} x $target (rest ${item.plan.rest}s)"
                 }
                 println("PLANNER ${day.name} ~${day.minutes}min $items")
             }
             verify(request, draft)
+            verifyQuality(request, draft)
             println("PLANNER PASS ${elapsed()}ms")
         } catch (error: Throwable) {
             println("PLANNER FAIL ${elapsed()}ms ${error.message}")
             throw error
         }
+    }
+
+    private fun verifyQuality(request: String, draft: TrainingDraft) {
+        val checks = draft.days.map { day ->
+            val groups = day.items.groupBy { movementFamily(it.name) }
+            val repeats = groups.filterValues { it.size > 1 }.keys
+            val percent = day.minutes * 100 / draft.brief.minutes
+            val muscles = day.items.map { item ->
+                jdbc.queryForObject("SELECT primary_muscles FROM exercise WHERE id=?", String::class.java, item.id).orEmpty()
+            }
+            println("PLANNER quality ${day.name} time=$percent% repeated=$repeats primary=$muscles")
+            val check: () -> Unit = {
+                assertTrue(percent >= 60, "${day.name} uses only $percent% of the available time")
+                assertTrue(repeats.isEmpty(), "${day.name} repeats $repeats")
+                when {
+                    request.startsWith("Intermediate") -> {
+                        assertTrue(day.items.any { Regex("(?i)(pull|chin)[ -]?up").containsMatchIn(it.name) },
+                            "${day.name} lacks pull-up practice")
+                        assertTrue(muscles.none { it == "neck" }, "Unrelated neck exercise in ${day.name}")
+                    }
+                    request.startsWith("Beginner") ->
+                        assertTrue(muscles.count { "abdominals" in it } >= 2, "Too little core work in ${day.name}")
+                    request.startsWith("Advanced") ->
+                        assertTrue(muscles.count { "chest" in it || "shoulders" in it } >= 3,
+                            "Too little chest and shoulder work in ${day.name}")
+                }
+            }
+            check
+        }
+        assertAll("Routine quality", checks)
     }
 
     private fun verify(request: String, draft: TrainingDraft) {

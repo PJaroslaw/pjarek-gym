@@ -147,7 +147,7 @@ class PlanningTest {
         }
         server.start()
         try {
-            val model = PlanningModel(mapper, "http://127.0.0.1:${server.address.port}", "test")
+            val model = PlanningModel(mapper, "http://127.0.0.1:${server.address.port}", "test", keepAliveMinutes = 17)
             val planner = RoutinePlanner(model, ExerciseSearchService(repo), repo, rules)
             `when`(repo.searchLibrary("plank", listOf("plank"))).thenReturn(listOf(row))
             `when`(repo.active(4)).thenReturn(true)
@@ -155,6 +155,7 @@ class PlanningTest {
             val draft = planner.generate(UUID.randomUUID(), brief)
             assertEquals(plank, draft.days.single().items.single())
             assertEquals(3, requests.size)
+            assertTrue(requests.all { mapper.readTree(it).string("keep_alive") == "17m" })
             assertTrue(requests.all { "Get stronger" in it && "format" in it })
             assertTrue("listed exercise IDs" in requests.last())
             assertThrows(PlanningFailure::class.java) { planner.interpret("More pullups") }
@@ -182,6 +183,7 @@ class PlanningTest {
         server.start()
         try {
             val url = "http://127.0.0.1:${server.address.port}"
+            assertThrows(IllegalArgumentException::class.java) { PlanningModel(mapper, url, "test", keepAliveMinutes = -1) }
             val missing = PlanningModel(mapper, "$url/missing", "test")
             val http = assertThrows(PlanningFailure::class.java) { missing.ask("test", fields()) }
             assertTrue(http.message!!.contains("HTTP 404"))
