@@ -11,7 +11,7 @@ internal data class PlannerChoice(
     val compound: Boolean = false
 ) {
     val key = movement(name)
-    val mainLift = compound && family in setOf("chest press", "row", "pull-up", "pulldown", "squat", "leg press", "deadlift")
+    val mainLift = compound && family in mainLifts
 
     fun item(input: PlanInput) = DraftItem(id, name, input.plan(tracking))
 
@@ -21,6 +21,7 @@ internal data class PlannerChoice(
     })
 }
 
+private val mainLifts = setOf("chest press", "shoulder press", "row", "pull-up", "pulldown", "squat", "leg press", "deadlift")
 private val basicFamilies = setOf(
     "chest press", "shoulder press", "lateral raise", "triceps extension", "chest fly", "push-up", "dip",
     "pull-up", "pulldown", "row", "shrug", "arm curl", "pullover", "squat", "leg press", "deadlift",
@@ -38,9 +39,11 @@ internal class PlannerChoices(
     private val cache = mutableMapOf<String, List<Map<String, Any?>>>()
     private val pattern = DayPattern.reviewed(brief)
     private val alreadyChosen = mutableSetOf<String>()
+    private val lastDay = mutableSetOf<String>()
     private val focus = TrainingFocus(brief, change, session)
 
-    fun remember(items: List<DraftItem>) {
+    fun remember(items: List<DraftItem>, previous: List<DraftItem> = emptyList()) {
+        lastDay.addAll(previous.map { movement(it.name) })
         alreadyChosen.addAll(items.map { movement(it.name) })
     }
 
@@ -80,8 +83,12 @@ internal class PlannerChoices(
             it.key in unavailable || (focus.assistedPractice && it.family == "pull-up" && it.tracking == Tracking.ADDED)
         }
         val sessionQueries = session.focus.lowercase().split(Regex("""[,+/&]""")).map { it.trim().take(60) }.filter { it.length >= 2 }
+        val rank = compareByDescending<PlannerChoice> { it.priority == Relevance.PRACTICE }
+            .thenByDescending { it.key in focus.preferred || it.familiar }
+            .thenByDescending { it.priority }
+            .thenBy { it.key in lastDay }.thenBy { it.key in alreadyChosen }.thenByDescending { it.familiar }
         val results = (focus.queries + sessionQueries + queries).distinct().map { query ->
-            eligible(query).sortedByDescending { it.priority }.take(12)
+            eligible(query).sortedWith(rank).take(12)
         }
         val ranked = (0..11).flatMap { rank -> results.mapNotNull { it.getOrNull(rank) } }
         val used = fixed.map { movementFamily(it.name) }.toSet()
@@ -89,30 +96,38 @@ internal class PlannerChoices(
         if (ranked.map { it.family }.toSet().minus(used).size < minimum) {
             listOf("squat", "pushup", "glutes", "abdominals", "row").forEach { pool.addAll(eligible(it)) }
         }
-        val ordered = pool.distinctBy { it.key }.sortedWith(
-            compareByDescending<PlannerChoice> { it.priority }.thenBy { it.key in alreadyChosen }
-                .thenByDescending { it.familiar }.thenByDescending { it.key in focus.preferred }
-        )
+        val ordered = pool.distinctBy { it.key }.sortedWith(rank)
         val diverse = ordered.filterNot { it.family in used }.distinctBy { it.family }
         val relevant = diverse.filter { it.priority != Relevance.OTHER }
         val enoughSupport = relevant.size >= minimum + 2 && relevant.any { it.priority == Relevance.SUPPORT }
         val basics = diverse.filter { it.family in basicFamilies }
         val preferred = basics.filter { it.key in focus.preferred || it.familiar }
+        val standard = (if (focus.balanceDaily) relevant else diverse).filter { it.key in focus.preferred || it.familiar }
+        val support = standard.filterNot { "abdominals" in it.primary }
+        val classic = relevant.filter { it in standard || it.family in basicFamilies }
         val menu = when {
+            focus.pullUps && support.size >= minimum && ("pull-up" in used ||
+                support.any { it.priority == Relevance.PRACTICE }) -> support
             focus.movementSplit && preferred.size >= maxOf(automaticCount(session.minutes).last - fixed.size, minimum) -> preferred
             focus.movementSplit && basics.size >= minimum -> basics
+            !focus.movementSplit && standard.size >= minimum &&
+                (!focus.pullUps || "pull-up" in used || standard.any { it.priority == Relevance.PRACTICE }) -> standard
+            focus.balanceDaily && !focus.pullUps && classic.size >= minimum -> classic
             diverse.size < minimum -> (diverse + ordered).distinctBy { it.key }.take(minimum)
             focus.balanceDaily && brief.count > 0 && enoughSupport -> relevant
             else -> diverse
         }
-        return menu.take(30).associateBy { it.id }
+        val fresh = menu.filterNot { it.key in lastDay }
+        val choices = if (focus.muscles == setOf("abdominals") && fresh.size >= maxOf(minimum, 4)) fresh else menu
+        return choices.take(30).associateBy { it.id }
     }
 
     fun balance(items: MutableList<DraftItem>, options: Map<Long, PlannerChoice>, fixed: Collection<DraftItem>,
                 fixedMuscles: (Long) -> String) {
-        if (!focus.balanceDaily) return
+        val fullBody = pattern.strength != null && focus.muscles.isEmpty()
+        if (!focus.balanceDaily && !fullBody) return
         val selected = items.map { options.getValue(it.id) }.toMutableList()
-        val required = (items.size + 1) / 2
+        val required = if (focus.pullUps) maxOf(1, items.size / 2) else (items.size + 1) / 2
         val hasPullUp = fixed.any { movementFamily(it.name) == "pull-up" }
         for (candidate in options.values) {
             val needsPull = focus.pullUps && !hasPullUp && selected.none { it.priority == Relevance.PRACTICE }
@@ -122,12 +137,20 @@ internal class PlannerChoices(
             if (selected[slot].priority >= candidate.priority) break
             selected[slot] = candidate
         }
-        if (focus.muscles.size > 1) {
+        if (fullBody && selected.size >= 3) {
+            balanceFullBody(selected, options.values)
+        } else if (focus.pullUps) {
+            val reserved = fixed.map { fixedMuscles(it.id).terms().toSet() }
+            balancePulls(selected, options.values, reserved)
+        } else if (focus.muscles.size > 1) {
             val reserved = fixed.map { fixedMuscles(it.id).terms().toSet() }
             distribute(selected, options.values, reserved)
-            if (focus.movementSplit && selected.none { it.mainLift }) {
-                // Keep muscle coverage while replacing an accessory with a main lift.
-                for (lift in options.values.filter { it.mainLift }) {
+            val main = options.values.filter { it.mainLift && it.priority == Relevance.PRIMARY }
+            val presses = main.filter { it.family == "chest press" || it.family == "shoulder press" }
+            val leaders = if (focus.pressing && presses.isNotEmpty()) presses else main
+            if (leaders.none { it in selected }) {
+                // Swap within one muscle group so the main lift preserves coverage.
+                for (lift in leaders) {
                     val index = selected.indexOfFirst { it.primary == lift.primary }
                     if (index < 0) continue
                     selected[index] = lift
@@ -145,6 +168,38 @@ internal class PlannerChoices(
         }
     }
 
+    private fun balanceFullBody(selected: MutableList<PlannerChoice>, options: Collection<PlannerChoice>) {
+        val retained = fullBodyGroups.mapNotNull { group -> selected.firstOrNull { it.family in group } }.toSet()
+        val spare = selected.indices.filterNot { selected[it] in retained }.toMutableList()
+        for (group in fullBodyGroups) {
+            if (retained.any { it.family in group }) continue
+            val lift = options.firstOrNull { it.family in group } ?: continue
+            selected[spare.removeLast()] = lift
+        }
+    }
+
+    private fun balancePulls(selected: MutableList<PlannerChoice>, options: Collection<PlannerChoice>,
+                             reserved: List<Set<String>>) {
+        val total = selected.size + reserved.size
+        if (total < 3) return
+        val maxLats = (total + 1) / 2
+        if (total >= 4 && selected.none { it.family == "row" } && reserved.none { "middle back" in it }) {
+            val row = options.firstOrNull { it.family == "row" }
+            val replace = selected.indexOfLast { it.priority == Relevance.PRIMARY }.takeIf { it >= 0 }
+                ?: selected.indexOfLast { it.priority != Relevance.PRACTICE }
+            if (row != null && replace >= 0) selected[replace] = row
+        }
+        // Keep the pull-up practice slot and count required exercises toward the daily limit.
+        while (reserved.count { "lats" in it } + selected.count { "lats" in it.primary } > maxLats) {
+            val slot = selected.indexOfLast { "lats" in it.primary && it.family != "row" && it.priority != Relevance.PRACTICE }
+            if (slot < 0) break
+            val trained = (reserved + selected.map { it.primary }).flatten().toSet()
+            val support = options.filter { it.priority == Relevance.SUPPORT && it !in selected }
+                .maxByOrNull { candidate -> candidate.primary.count { it !in trained } } ?: break
+            selected[slot] = support
+        }
+    }
+
     private fun distribute(selected: MutableList<PlannerChoice>, options: Collection<PlannerChoice>,
                            reserved: List<Set<String>>) {
         val minimum = maxOf(1, (selected.size + reserved.size) / (focus.muscles.size + 1))
@@ -152,7 +207,8 @@ internal class PlannerChoices(
             val primary = reserved + selected.map { it.primary }
             val counts = focus.muscles.associateWith { muscle -> primary.count { muscle in it } }
             val available = options.filterNot { it in selected }
-            val target = counts.keys.filter { muscle -> available.any { muscle in it.primary } }
+            val support = available.firstOrNull { it.priority == Relevance.SUPPORT }
+            val target = counts.keys.filter { muscle -> support != null || available.any { muscle in it.primary } }
                 .minByOrNull { counts.getValue(it) } ?: return
             val low = counts.getValue(target)
             // Replace an overrepresented movement first, then use a support slot for an unmet goal.
@@ -163,7 +219,9 @@ internal class PlannerChoices(
             val replace = surplus ?: selected.indices.firstOrNull {
                 low < minimum && selected[it].priority < Relevance.PRIMARY
             } ?: return
-            selected[replace] = available.first { target in it.primary }
+            selected[replace] = available.firstOrNull { target in it.primary }
+                ?: support?.takeIf { surplus != null }
+                ?: return
         }
     }
 }

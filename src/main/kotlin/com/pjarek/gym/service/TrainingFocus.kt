@@ -22,7 +22,10 @@ internal fun movementFamily(name: String): String {
         "inclinebenchpull" in key -> "row"
         "closegripdumbbellpress" in key -> "chest press"
         "muscleup" in key -> "muscle-up"
-        "pullup" in key || "chinup" in key -> "pull-up"
+        "pullup" in key || "chinup" in key || key.endsWith("chin") && "press" !in key -> "pull-up"
+        "externalrotation" in key -> "external rotation"
+        "internalrotation" in key -> "internal rotation"
+        "ironcross" in key || "butterfly" in key -> "chest fly"
         "pulldown" in key -> "pulldown"
         "glutebridge" in key || "hipbridge" in key || "hipthrust" in key || "buttliftbridge" in key -> "hip extension"
         "upright" in key && rowName.containsMatchIn(name) -> "upright row"
@@ -77,6 +80,20 @@ private val staples = mapOf(
         "standing calf raises", "leg extensions", "barbell lunge")
 )
 
+private val conventional = (staples.values.flatten() + listOf(
+    "Chin-Up", "Band Assisted Pull-Up", "Scapular Pull-Up", "V-Bar Pulldown", "Close-Grip Front Lat Pulldown",
+    "Bent Over Barbell Row", "Inverted Row", "One-Arm Dumbbell Row", "Face Pull", "Hammer Curls", "Barbell Curl",
+    "Barbell Shrug", "Barbell Bench Press - Medium Grip", "Machine Bench Press",
+    "Incline Dumbbell Press", "Incline Cable Chest Press", "Cable Crossover", "Incline Dumbbell Flyes",
+    "Butterfly", "Decline Dumbbell Flyes", "Bent-Arm Dumbbell Pullover", "Dips - Chest Version",
+    "Barbell Shoulder Press", "Arnold Dumbbell Press", "Cable Shoulder Press", "Front Dumbbell Raise",
+    "Front Cable Raise", "Cable Seated Lateral Raise", "Seated Side Lateral Raise", "Cable Rear Delt Fly",
+    "Reverse Flyes", "Reverse Machine Flyes", "Barbell Rear Delt Row", "Dumbbell Squat", "Goblet Squat",
+    "Bodyweight Squat", "Barbell Glute Bridge", "Single Leg Glute Bridge", "Butt Lift (Bridge)", "Dumbbell Lunges",
+    "Plank", "Side Bridge", "Crunches", "Reverse Crunch", "Sit-Up", "Dead Bug", "Leg Pull-In",
+    "Bent-Knee Hip Raise", "Alternate Heel Touchers", "Elbow to Knee", "Air Bike"
+)).map(::movement).toSet()
+
 internal class TrainingFocus(brief: TrainingBrief, change: String, session: SessionSpec = SessionSpec("", brief.minutes)) {
     private val original = brief.request.lowercase().replace('-', ' ')
     private val update = change.lowercase().replace('-', ' ')
@@ -97,14 +114,16 @@ internal class TrainingFocus(brief: TrainingBrief, change: String, session: Sess
         if (Regex("""\b(core|abs)\b""").containsMatchIn(goal) && !DayPattern.reviewed(brief).coreFinish) add("abdominals")
         if (pullUps) add("lats")
     }
-    private val pressing = "chest" in muscles && "shoulders" in muscles
+    val pressing = "chest" in muscles && "shoulders" in muscles
     val balanceDaily = daily && muscles.isNotEmpty()
     private val basics = groups.flatMap { staples.getValue(it) }
-    val preferred = if (movementSplit) basics.map(::movement).toSet() else emptySet()
+    val preferred = if (movementSplit) basics.map(::movement).toSet() else conventional
     val queries = when {
         movementSplit -> basics + muscles
-        pullUps -> listOf("pull up", "lat pulldown", "row", "face pull", "biceps", "abdominals") + muscles
-        pressing -> muscles + listOf("bench press", "fly", "shoulder press", "lateral raise", "triceps", "row")
+        pullUps -> listOf("pull up", "chin up", "lat pulldown", "row", "seated cable rows", "face pull", "biceps", "abdominals", "shrug") + muscles
+        pressing -> muscles + listOf("bench press", "fly", "shoulder press", "lateral raise", "triceps", "row", "face pull", "rear delt fly", "incline press", "front raise")
+        muscles == setOf("abdominals") -> muscles + listOf("plank", "dead bug", "glute bridge", "crunch")
+        DayPattern.reviewed(brief).strength != null -> listOf("squat", "chest press", "row", "lunge", "glute bridge", "pushups") + muscles
         else -> muscles
     }
     private val assisted = brief.include.terms().any { movement(it) == "assistedpullup" }
@@ -122,7 +141,8 @@ internal class TrainingFocus(brief: TrainingBrief, change: String, session: Sess
             if (category == "olympic weightlifting" && "olympic" !in requested && "weightlifting" !in requested) return false
             if (category == "strongman" && "strongman" !in requested) return false
             if (listOf("balanceboard", "cubanpress", "clockpushup", "gironda", "behindtheback", "behindneck",
-                    "hangclean", "powerclean", "cleanand", "snatch", "jerk").any { it in key }) return false
+                    "hangclean", "powerclean", "cleanand", "snatch", "jerk", "londonbridge", "ropeclimb",
+                    "sidetosidechin", "antigravitypress", "chainpress", "aroundtheworld", "battlingrope").any { it in key }) return false
         }
         if (beginner && difficulty == "intermediate") return false
         if (!advanced && difficulty in setOf("advanced", "expert")) return false
@@ -137,6 +157,7 @@ internal class TrainingFocus(brief: TrainingBrief, change: String, session: Sess
         return when {
             pullUps && family == "pull-up" -> Relevance.PRACTICE
             trained.any { it in muscles } -> Relevance.PRIMARY
+            pullUps && family == "facepull" -> Relevance.SUPPORT
             pullUps && trained.any { it in listOf("middle back", "biceps", "forearms", "abdominals", "traps") } -> Relevance.SUPPORT
             pressing && trained.any { it in listOf("triceps", "middle back") } -> Relevance.SUPPORT
             else -> Relevance.OTHER

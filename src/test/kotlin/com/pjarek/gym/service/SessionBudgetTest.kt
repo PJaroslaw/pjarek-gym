@@ -55,6 +55,24 @@ class SessionBudgetTest {
     }
 
     @Test
+    fun `beginner floor sessions keep practice time while limiting rest and setup`() {
+        val hold = DraftItem(1, "Plank", ExercisePlan(Tracking.TIMED, 2, null, null, 60, 180))
+        val movements = listOf("Dead Bug", "Crunches", "Single Leg Glute Bridge").mapIndexed { i, name ->
+            DraftItem(i + 2L, name, plan.copy(tracking = Tracking.BODYWEIGHT, rest = 120))
+        }
+        val draft = DraftDay("Core", listOf(hold) + movements)
+        val beginner = brief.copy(request = "Beginner core. No equipment.", minutes = 25)
+        val result = draft.useBudget(beginner, "", compounds = setOf(2L, 3L))
+        assertEquals(3, result.warmupMinutes)
+        assertEquals(30, result.transitionSeconds)
+        assertTrue(result.minutes in 15L..25L)
+        assertTrue(result.items.all { it.plan.rest in 30..60 && it.plan.sets >= 2 })
+        assertEquals(60, result.items.first().plan.targetSeconds)
+        assertEquals(180, draft.useBudget(beginner, "Rest 180 seconds").items.first().plan.rest)
+        assertEquals(180, draft.copy(items = listOf(hold.copy(locked = true))).useBudget(beginner, "").items.single().plan.rest)
+    }
+
+    @Test
     fun `locked sets cannot be silently trimmed to make room`() {
         val locks = (1L..4L).map { DraftItem(it, "Lift $it", plan.copy(sets = 5), true) }
         val day = DraftDay("Strength", locks + DraftItem(5, "Squat", plan))

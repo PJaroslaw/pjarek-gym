@@ -16,6 +16,11 @@ class TrackingTest {
         fun suggest(name: String, equipment: String? = null) =
             Tracking.suggest(mapOf("name" to name, "equipment" to equipment))
         assertEquals(Tracking.BODYWEIGHT, suggest("Pullups"))
+        for (name in listOf("Rope Climb", "Side To Side Chins", "Inverted Row with Straps", "Mixed Grip Chin")) {
+            assertEquals(Tracking.BODYWEIGHT, suggest(name, "other"))
+        }
+        assertEquals(Tracking.TIMED, suggest("Battling Ropes", "other"))
+        assertEquals(Tracking.WEIGHTED, suggest("Lying Close-Grip Barbell Triceps Press To Chin"))
         assertEquals(Tracking.BODYWEIGHT, suggest("Incline push-ups"))
         assertEquals(Tracking.BODYWEIGHT, suggest("Crunch", "body only"))
         assertEquals(Tracking.BAND, suggest("Band Assisted Pull-Up"))

@@ -3,6 +3,7 @@ package com.pjarek.gym.service
 import com.pjarek.gym.model.DraftDay
 import com.pjarek.gym.model.DraftItem
 import com.pjarek.gym.model.ExercisePlan
+import com.pjarek.gym.model.SessionSpec
 import com.pjarek.gym.model.Tracking
 import com.pjarek.gym.model.TrainingBrief
 import org.junit.jupiter.api.Assertions.*
@@ -54,6 +55,34 @@ class TrainingFocusTest {
     }
 
     @Test
+    fun `a locked pull-up counts toward lat work and the title follows the final exercises`() {
+        val choices = PlannerChoices(search, brief, emptyMap(), emptySet(), "")
+        val rows = listOf("Lat Pulldown", "Pullover", "High Pulley Row", "Cable Incline Pushdown",
+            "Dumbbell Curl", "Seated Cable Rows")
+        val menu = rows.mapIndexed { i, name ->
+            val muscle = when (i) {
+                4 -> "biceps"
+                5 -> "middle back"
+                else -> "lats"
+            }
+            PlannerChoice(i + 1L, name, Tracking.WEIGHTED, false, movementFamily(name), setOf(muscle),
+                if (i < 4) Relevance.PRIMARY else Relevance.SUPPORT)
+        }.associateBy { it.id }
+        val selected = menu.values.take(4).map { DraftItem(it.id, it.name, plan) }.toMutableList()
+        choices.balance(selected, menu, listOf(assisted)) { "lats" }
+        assertEquals(2, selected.count { "lats" in menu.getValue(it.id).primary })
+        assertTrue(selected.any { it.name == "Dumbbell Curl" })
+        assertTrue(selected.any { it.name == "Seated Cable Rows" })
+        val day = DraftDay("Core Stability", listOf(assisted) + selected)
+        val focus = SessionSpec("Core Stability", 45, suggestedFocus = true)
+        val result = day.withTrainingTitle(focus) { menu[it]?.primary ?: setOf("lats") }
+        assertTrue(result.name.startsWith("Pull-Ups") && "Core" !in result.name)
+        assertEquals(day, day.withTrainingTitle(focus.copy(suggestedFocus = false)) { error("Preserve user title") })
+        assertEquals(movementFamily("Side To Side Chins"), movementFamily("Pull-Up"))
+        assertEquals(movementFamily("External Rotation with Band"), movementFamily("External Rotation with Cable"))
+    }
+
+    @Test
     fun `an exclusion or a weekly inclusion alone is not a daily skill goal`() {
         for (request in listOf("Core strength. No pull-ups.", "Include assisted pull-ups.", "Improve pull-ups twice per week.")) {
             assertFalse(TrainingFocus(brief.copy(request = request), "").pullUps)
@@ -72,9 +101,15 @@ class TrainingFocusTest {
         assertEquals(day.items.take(2), adjusted.items.take(2))
         assertTrue(adjusted.minutes > day.minutes && adjusted.minutes <= brief.minutes)
         assertTrue(adjusted.items.all { it.plan.sets <= 4 && it.plan.rest <= 120 })
-        assertEquals(day, day.useBudget(brief, "Keep rests under 45 seconds"))
-        assertEquals(day, day.useBudget(brief.copy(request = "Only 2 sets"), ""))
-        assertEquals(day, day.useBudget(brief.copy(minutes = day.minutes.toInt()), ""))
+        val shortRest = day.useBudget(brief, "Keep rests under 45 seconds")
+        assertEquals(day.items.map { it.plan.rest }, shortRest.items.map { it.plan.rest })
+        val limited = day.useBudget(brief.copy(request = "Only 2 sets"), "")
+        assertTrue(limited.items.all { it.plan.sets == 2 })
+        val tight = day.useBudget(brief.copy(minutes = day.minutes.toInt()), "")
+        assertTrue(tight.minutes <= day.minutes)
+        assertTrue(listOf(shortRest, limited, tight).all { result ->
+            result.items.take(2) == day.items.take(2) && result.items.drop(2).all { it.plan.minReps!! < it.plan.maxReps!! }
+        })
         assertTrue(day.useBudget(brief.copy(request = "Beginner"), "").items.all { it.plan.sets <= 3 })
     }
 

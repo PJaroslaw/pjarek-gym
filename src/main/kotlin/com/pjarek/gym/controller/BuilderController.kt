@@ -53,6 +53,7 @@ class BuilderController(
         model.addAttribute("locked", draft?.days.orEmpty().any { day -> day.items.any { it.locked } })
         model.addAttribute("days", draft?.days.orEmpty().map { day ->
             mapOf("name" to day.name, "minutes" to day.minutes, "warmup" to day.warmupMinutes,
+                "transition" to day.transitionSeconds,
                 "sets" to day.items.filterNot { it.plan.tracking.timed }.sumOf { it.plan.sets },
                 "items" to day.items.map(editor::view))
         })
@@ -74,7 +75,7 @@ class BuilderController(
                     "import" -> importer.read(owner, requireNotNull(source) { "Choose a routine document." })
                     "reset" -> null
                     "generate" -> {
-                        val brief = params.brief()
+                        val brief = params.brief(draft?.brief)
                         pending = brief
                         val change = params["change"].orEmpty().trim()
                         planner.generate(owner, brief, draft, change = change)
@@ -103,14 +104,17 @@ class BuilderController(
 
     private fun Map<String, String>.index(key: String) = requireNotNull(get(key)?.toIntOrNull()) { "Check $key." }
 
-    private fun Map<String, String>.brief(): TrainingBrief {
+    private fun Map<String, String>.brief(previous: TrainingBrief?): TrainingBrief {
         val days = index("days")
         require(days in 1..7) { "Choose 1–7 sessions." }
         val sessions = List(days) { i ->
             val kind = get("kind$i").orEmpty()
             val minutes = index("minutes$i")
             val minimum = if (kind == "cardio") minutes else if (get("minimum$i").isNullOrBlank()) 0 else index("minimum$i")
-            SessionSpec(get("focus$i").orEmpty().trim(), minutes, minimum, get("required$i").orEmpty().trim().lowercase(), kind)
+            val focus = get("focus$i").orEmpty().trim()
+            val original = previous?.sessions?.getOrNull(i)
+            val suggested = original?.suggestedFocus == true && original.focus == focus
+            SessionSpec(focus, minutes, minimum, get("required$i").orEmpty().trim().lowercase(), kind, suggested)
         }
         return TrainingBrief(
             get("request").orEmpty().trim(), get("name").orEmpty().trim(), days, sessions.maxOf { it.minutes }, index("count"),

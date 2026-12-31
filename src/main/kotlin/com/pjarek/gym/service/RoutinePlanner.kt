@@ -78,13 +78,14 @@ class RoutinePlanner(
             day.items.filter { it.locked || index !in indices }
         }.toMutableList()
         val assigned = brief.sessions.flatMap { it.required.terms() }.toSet()
+        var lastDay = emptyList<DraftItem>()
         val days = (0 until brief.days).map { index ->
             val old = previous?.days?.getOrNull(index)
             if (index !in indices) return@map requireNotNull(old)
             val spec = brief.session(index)
             val daily = brief.copy(minutes = spec.minutes)
             val choices = PlannerChoices(search, daily, preferences, recent, change, spec)
-            choices.remember(planned)
+            choices.remember(planned, if (onlyDay == null) lastDay else previous?.days?.getOrNull(index - 1)?.items.orEmpty())
             val blocked = if (brief.unique) planned.map { movement(it.name) }.toSet() else emptySet()
             val day = if (spec.cardio) {
                 val locked = old?.items.orEmpty().filter { it.locked }
@@ -99,6 +100,7 @@ class RoutinePlanner(
                 val fixed = reserve(daily, pattern, old, choices, blocked, needed, training.size - position, spec)
                 buildDay(daily, context, index, split[position], old, choices, blocked, fixed, change)
             }
+            lastDay = day.items
             planned.addAll(day.items)
             day
         }
@@ -176,10 +178,14 @@ class RoutinePlanner(
         }
         val min = maxOf(1, count.first - fixed.size)
         val max = (count.last - fixed.size).coerceAtLeast(0)
-        val compounds = fixed.values.filter { exercises.find(it.id)["mechanic"] == "compound" }.map { it.id }.toSet()
+        val reserved = fixed.values.associate { it.id to exercises.find(it.id) }
+        val compounds = reserved.filterValues { it["mechanic"] == "compound" }.keys
+        fun primary(id: Long) = reserved.getValue(id)["primary_muscles"].toString()
         val name = spec.focus.ifBlank { focus.string("name") }
         if (max == 0 || (brief.count == 0 && old != null && old.items.all { it.locked } && fixed.size == old.items.size)) {
-            return DraftDay(spec.focus.ifBlank { old?.name ?: name }, fixed.values.toList()).useBudget(brief, change, spec.minimum, compounds)
+            return DraftDay(spec.focus.ifBlank { old?.name ?: name }, fixed.values.toList())
+                .withTrainingTitle(spec) { primary(it).terms().toSet() }
+                .useBudget(brief, change, spec.minimum, compounds)
         }
         val terms = focus.path("terms")
         require(terms.isArray && terms.size() in 1..10) { "Invalid day outline. Please retry." }
@@ -210,7 +216,8 @@ class RoutinePlanner(
                 Allow up to 10 minutes for warming up and 2 minutes per equipment change.
                 Use target for reps per set (typically 6–15), or seconds per set for TIMED/CARDIO.
                 Use realistic working sets, usually 2–4. Return only the remaining exercises.
-                CARDIO has one set. Rest 120–180s for compounds, 60–90s for isolation. Allow 4 seconds per rep per side.
+                CARDIO has one set. Rest 120–180s for heavy lifts, 60–90s for isolation, 30–60s for beginner floor work.
+                For pull-up goals start with practice and include complementary rows, arm or core exercises.
                 $feedback
                 $menu
             """.trimIndent(), schema)
@@ -223,14 +230,19 @@ class RoutinePlanner(
                     choice.item(limits.read(node, choice.tracking))
                 }.toMutableList()
                 require(items.distinctBy { it.id }.size == items.size) { "Choose distinct exercise IDs." }
-                choices.balance(items, options, fixed.values) { exercises.find(it)["primary_muscles"].toString() }
+                choices.balance(items, options, fixed.values, ::primary)
                 val lifts = compounds + items.filter { options.getValue(it.id).compound }.map { it.id }
                 if (items.none { it.plan.tracking.timed }) {
-                    items.sortWith(compareByDescending<DraftItem> { options.getValue(it.id).mainLift }
-                        .thenByDescending { it.id in lifts })
+                    items.sortWith(compareByDescending<DraftItem> { options.getValue(it.id).priority == Relevance.PRACTICE }
+                        .thenByDescending { options.getValue(it.id).mainLift }
+                        .thenByDescending { it.id in lifts }
+                        .thenByDescending { options.getValue(it.id).priority }
+                        .thenByDescending { options.getValue(it.id).family.endsWith(" press") })
                 }
                 fixed.forEach { (slot, item) -> items.add(slot.coerceAtMost(items.size), item) }
-                return DraftDay(name, items).useBudget(brief, change, spec.minimum, lifts)
+                return DraftDay(name, items)
+                    .withTrainingTitle(spec) { options[it]?.primary ?: primary(it).terms().toSet() }
+                    .useBudget(brief, change, spec.minimum, lifts)
                     .also { rules.day(brief, it, spec) }
             } catch (error: IllegalArgumentException) {
                 if (attempt == 1) throw error

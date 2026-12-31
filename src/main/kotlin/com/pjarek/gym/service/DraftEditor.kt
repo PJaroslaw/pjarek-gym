@@ -46,7 +46,12 @@ class DraftEditor(
             DraftItem(replacement, catalog.find(replacement)["name"].toString(), plan, old.locked)
         }
         val items = day.items.toMutableList().apply { set(position, item) }
-        val days = draft.days.toMutableList().apply { set(dayIndex, day.copy(items = items)) }
+        val updated = day.copy(items = items)
+        val spec = draft.brief.sessions.getOrNull(dayIndex)
+        val named = if (replacement == null || spec == null) updated else updated.withTrainingTitle(spec) {
+            catalog.find(it)["primary_muscles"].toString().terms().toSet()
+        }
+        val days = draft.days.toMutableList().apply { set(dayIndex, named) }
         return draft.copy(days = days).also(rules::validate)
     }
 

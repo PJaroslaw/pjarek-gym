@@ -219,7 +219,10 @@
       <small th:if="${day.sets > 0}">
         <span th:text="${day.sets == 1 ? '1 working set' : day.sets + ' working sets'}"></span>
         <span th:if="${day.warmup > 0}" th:text="| · ${day.warmup} min warm-up|"></span>
-        <span th:if="${#lists.size(day.items) > 1}">· 2 min between exercises</span>
+        <span
+          th:if="${#lists.size(day.items) > 1}"
+          th:text="${day.transition == 30 ? '· 30s between exercises' : '· 2 min between exercises'}"
+        ></span>
       </small>
       <div class="routine-item-row" th:each="item,i : ${day.items}">
         <div class="routine-item-main">

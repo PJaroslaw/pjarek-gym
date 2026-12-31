@@ -66,7 +66,8 @@ internal fun trainingSchedule(source: String, defaultDays: Int, defaultMinutes: 
                 hasSplit -> listOf("Push", "Pull", "Legs")[index % 3]
                 else -> labels.getOrNull(size).orEmpty().take(80)
             }
-            add(SessionSpec(focus, max, min, kind = if (hasSplit || cardio) "strength" else "training"))
+            add(SessionSpec(focus, max, min, kind = if (hasSplit || cardio) "strength" else "training",
+                suggestedFocus = !hasSplit))
         }
     }
     return TrainingSchedule(low..high, sessions)

@@ -10,6 +10,9 @@ internal class PrescriptionLimits(request: String, change: String) {
     private val shortRest = Regex("""\b((no|short|minimal) (rest|break)s?|circuits?|supersets?|intervals?|hiit)\b""")
         .containsMatchIn(text)
 
+    fun keepReps(value: Int) = requestedReps(value) ||
+        Regex("""\b(?:fixed|exact) (?:rep|reps|repetitions)\b""").containsMatchIn(text)
+
     private fun requestedReps(value: Int) = schemes.any { it.groupValues[2].toIntOrNull() == value } ||
         Regex("""\b($value\s*(reps?|repetitions?)|sets? of $value)\b""").containsMatchIn(text) ||
         (value == 1 && "singles" in text) || (value == 2 && "doubles" in text)

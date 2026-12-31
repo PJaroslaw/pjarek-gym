@@ -2,6 +2,7 @@ package com.pjarek.gym.service
 
 import com.pjarek.gym.model.DraftDay
 import com.pjarek.gym.model.ExercisePlan
+import com.pjarek.gym.model.Tracking
 import com.pjarek.gym.model.TrainingBrief
 
 private val explicitVolume = Regex(
@@ -15,18 +16,43 @@ internal fun automaticCount(minutes: Int): IntRange = when {
     else -> 1..3
 }
 
+private fun ExercisePlan.withRange(compound: Boolean, limits: PrescriptionLimits): ExercisePlan {
+    val reps = maxReps ?: return this
+    if (minReps == reps && limits.keepReps(reps)) return this
+    val range = when {
+        compound && reps <= 10 -> 6..10
+        compound || reps <= 8 -> 8..12
+        else -> 12..15
+    }
+    return copy(minReps = range.first, maxReps = range.last)
+}
+
 internal fun DraftDay.useBudget(brief: TrainingBrief, change: String, minimum: Int = 0,
                                 compounds: Set<Long> = emptySet()): DraftDay {
     val request = "${brief.request} $change".lowercase().replace('-', ' ')
-    if (explicitVolume.containsMatchIn(request)) return this
-    val working = items.indices.filter { !items[it].locked && !items[it].plan.tracking.timed }
-    if (working.isEmpty()) return this
+    val limits = PrescriptionLimits(brief.request, change)
+    val explicit = explicitVolume.containsMatchIn(request)
+    val beginner = Regex("""\b(beginner|novice)\b""").containsMatchIn(request)
     val limit = brief.minutes * 60L
     val longSession = brief.minutes >= 60
-    val beginner = "beginner" in request || "novice" in request
-    val adjusted = items.toMutableList()
-    val day = copy(items = adjusted)
     fun compound(i: Int) = items[i].id in compounds
+    fun rest(i: Int): IntRange = when {
+        items[i].plan.tracking == Tracking.BODYWEIGHT -> if (beginner) 30..45 else 60..90
+        compound(i) -> if (beginner) 90..120 else 120..180
+        else -> if (beginner) 45..60 else 60..90
+    }
+    val adjusted = items.mapIndexed { i, item ->
+        val plan = item.plan
+        when {
+            item.locked || plan.tracking == Tracking.CARDIO -> item
+            plan.tracking == Tracking.TIMED && !explicit && beginner ->
+                item.copy(plan = plan.copy(rest = plan.rest.coerceIn(30, 60)))
+            else -> item.copy(plan = plan.withRange(compound(i), limits))
+        }
+    }.toMutableList()
+    val day = copy(items = adjusted)
+    val working = items.indices.filter { !items[it].locked && !items[it].plan.tracking.timed }
+    if (explicit || working.isEmpty()) return day
     fun update(i: Int, plan: ExercisePlan) {
         adjusted[i] = adjusted[i].copy(plan = plan)
     }
@@ -36,27 +62,18 @@ internal fun DraftDay.useBudget(brief: TrainingBrief, change: String, minimum: I
     var available = 20 - lockedSets
     require(available >= working.size) { "Unlock exercises or reduce their sets to fit 20 working sets." }
     for ((position, i) in working.withIndex()) {
-        val plan = items[i].plan
         val sets = (available / (working.size - position)).coerceIn(1, 3)
         available -= sets
-        val range = when {
-            compound(i) && plan.maxReps!! <= 10 -> 6..10
-            compound(i) || plan.maxReps!! <= 8 -> 8..12
-            else -> 12..15
-        }
-        val rest = when {
-            compound(i) -> if (longSession) 150 else 120
-            longSession -> 90
-            else -> 60
-        }
-        update(i, plan.copy(sets = sets, minReps = range.first, maxReps = range.last, rest = rest))
+        val bounds = rest(i)
+        val recovery = if (longSession) minOf(150, bounds.last) else bounds.first
+        update(i, adjusted[i].plan.copy(sets = sets, rest = recovery))
     }
 
     // Short sessions give up accessory sets before compound sets. Keep timed work intact.
     val priority = working.sortedByDescending { compound(it) }
     for (i in priority.reversed()) {
         if (day.seconds <= limit) break
-        update(i, adjusted[i].plan.copy(rest = if (compound(i)) 120 else 60))
+        update(i, adjusted[i].plan.copy(rest = rest(i).first))
     }
     for (sets in 2 downTo 1) {
         for (i in priority.reversed()) {
@@ -71,7 +88,7 @@ internal fun DraftDay.useBudget(brief: TrainingBrief, change: String, minimum: I
         for (i in priority) {
             if (day.seconds >= target || !compound(i)) break
             val plan = adjusted[i].plan
-            update(i, plan.copy(rest = 180))
+            update(i, plan.copy(rest = rest(i).last))
             if (day.seconds > limit) update(i, plan)
         }
         for (i in priority) {
@@ -83,8 +100,5 @@ internal fun DraftDay.useBudget(brief: TrainingBrief, change: String, minimum: I
             if (day.seconds > limit) update(i, plan)
         }
     }
-    // Retain a short prescription that already fits if normalizing it would cost working sets.
-    if (!longSession && seconds <= limit && working.sumOf { items[it].plan.sets } <= 20 - lockedSets &&
-        working.sumOf { adjusted[it].plan.sets } < working.sumOf { items[it].plan.sets }) return this
-    return copy(items = adjusted.toList())
+    return day
 }

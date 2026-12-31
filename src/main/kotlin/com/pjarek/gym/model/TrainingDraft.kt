@@ -5,7 +5,8 @@ data class SessionSpec(
     val minutes: Int,
     val minimum: Int = 0,
     val required: String = "",
-    val kind: String = "training"
+    val kind: String = "training",
+    val suggestedFocus: Boolean = false
 ) {
     val cardio get() = kind == "cardio"
 
@@ -61,9 +62,13 @@ data class DraftItem(val id: Long, val name: String, val plan: ExercisePlan, val
 }
 
 data class DraftDay(val name: String, val items: List<DraftItem>) {
-    val warmupMinutes: Int get() = if (items.firstOrNull()?.plan?.tracking == Tracking.CARDIO) 0
-        else 2 * items.count { !it.plan.tracking.timed }.coerceAtMost(5)
-    val transitionSeconds: Int get() = if (items.any { !it.plan.tracking.timed }) 120 else 30
+    private val floorSession get() = items.all { it.plan.tracking == Tracking.BODYWEIGHT || it.plan.tracking == Tracking.TIMED }
+    val warmupMinutes: Int get() = when {
+        items.firstOrNull()?.plan?.tracking == Tracking.CARDIO -> 0
+        floorSession && items.any { !it.plan.tracking.timed } -> 3
+        else -> 2 * items.count { !it.plan.tracking.timed }.coerceAtMost(5)
+    }
+    val transitionSeconds: Int get() = if (floorSession || items.all { it.plan.tracking.timed }) 30 else 120
     val seconds: Long get() = items.sumOf { it.seconds } + 60L * warmupMinutes +
         transitionSeconds * (items.size - 1).coerceAtLeast(0)
     val minutes: Long get() = (seconds + 59) / 60

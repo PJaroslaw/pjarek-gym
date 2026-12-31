@@ -104,14 +104,24 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
             val check: () -> Unit = {
                 assertTrue(percent >= 60, "${day.name} uses only $percent% of the available time")
                 assertTrue(repeats.isEmpty(), "${day.name} repeats $repeats")
+                if ("Core" in day.name) assertTrue(muscles.count { "abdominals" in it } * 2 >= muscles.size,
+                    "Misleading title for ${day.name}")
+                assertTrue(day.items.none { it.name in setOf("Rope Climb", "London Bridges", "Side To Side Chins",
+                    "Battling Ropes", "Chain Press", "Anti-Gravity Press", "Around The Worlds") },
+                    "Unexpected specialist exercise in ${day.name}")
                 for (item in day.items.filterNot { it.plan.tracking.timed }) {
+                    assertTrue(item.plan.minReps!! < item.plan.maxReps!!, "Missing rep range for ${item.name}")
                     assertTrue(item.plan.maxReps!! in 3..20 && item.plan.rest in 30..180 && item.plan.sets in 1..5,
                         "Unexpected prescription for ${item.name}: ${item.plan}")
                 }
                 when {
                     request.startsWith("Intermediate") -> {
-                        assertTrue(day.items.any { Regex("(?i)(pull|chin)[ -]?up").containsMatchIn(it.name) },
-                            "${day.name} lacks pull-up practice")
+                        val practice = day.items.first()
+                        assertEquals("pull-up", movementFamily(practice.name), "Start with pull-up practice")
+                        assertTrue(practice.plan.tracking.bodyweight)
+                        assertTrue("Pull-Ups" in day.name)
+                        assertTrue(muscles.count { "lats" in it } <= 3, "Too much lat work in ${day.name}")
+                        assertTrue(day.items.any { movementFamily(it.name) == "row" }, "Missing horizontal pull")
                         assertTrue(exercises.none { it["difficulty"] == "expert" })
                         assertTrue(day.items.none { it.plan.tracking == Tracking.ADDED ||
                             Regex("(?i)muscle[ -]?up|kipping|rear pull").containsMatchIn(it.name) },
@@ -120,9 +130,16 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
                     }
                     request.startsWith("Beginner") -> {
                         assertTrue(exercises.all { it["difficulty"] == "beginner" })
+                        assertTrue(day.items.all { it.plan.rest in 30..60 }, "Check beginner rest intervals")
+                        assertTrue(day.items.all { it.plan.sets >= 2 }, "Too few beginner sets")
+                        assertTrue("Core" in day.name)
+                        if (index > 0) assertNotEquals(draft.days[index - 1].items.map { it.id }.toSet(),
+                            day.items.map { it.id }.toSet(), "Identical consecutive core days")
                         assertTrue(muscles.count { "abdominals" in it } >= 2, "Too little core work in ${day.name}")
                     }
                     request.startsWith("Advanced") -> {
+                        assertTrue(movementFamily(day.items.first().name) in setOf("chest press", "shoulder press"),
+                            "Start chest and shoulder work with a press")
                         val chest = muscles.count { "chest" in it }
                         val shoulders = muscles.count { "shoulders" in it }
                         assertTrue(chest >= 2 && shoulders >= 2 && abs(chest - shoulders) <= 1,
@@ -167,6 +184,7 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
                 assertTrue(items.none { it.plan.tracking.bodyweight })
             }
             else -> draft.days.forEach { day ->
+                assertTrue(day.name.startsWith("Treadmill & Full Body"))
                 assertEquals(5, day.items.size)
                 assertTrue(day.items.first().name.contains("treadmill", true))
                 assertEquals(900, day.items.first().plan.targetSeconds)

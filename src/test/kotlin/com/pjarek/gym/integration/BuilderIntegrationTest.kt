@@ -208,7 +208,8 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
             assertEquals(compound.sortedDescending(), compound)
             day.items.forEachIndexed { index, item ->
                 assertTrue(item.plan.minReps!! < item.plan.maxReps!!)
-                assertTrue(item.plan.rest in if (compound[index]) 120..180 else 60..90)
+                val heavy = compound[index] && item.plan.tracking != Tracking.BODYWEIGHT
+                assertTrue(item.plan.rest in if (heavy) 120..180 else 60..90)
             }
             val muscles = day.items.map { catalog.find(it.id)["primary_muscles"] }
             assertTrue(muscles.any { it in setOf("quadriceps", "hamstrings", "glutes", "calves") })
