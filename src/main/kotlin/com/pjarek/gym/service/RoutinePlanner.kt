@@ -2,7 +2,6 @@ package com.pjarek.gym.service
 
 import com.pjarek.gym.model.DraftDay
 import com.pjarek.gym.model.DraftItem
-import com.pjarek.gym.model.Tracking
 import com.pjarek.gym.model.TrainingBrief
 import com.pjarek.gym.model.TrainingDraft
 import com.pjarek.gym.repository.ExerciseRepository
@@ -159,6 +158,7 @@ class RoutinePlanner(
             "sets" to number(1, 10), "target" to number(1, 10800),
             "rest" to number(0, 300)
         ), min, minOf(max, options.size)))
+        val limits = PrescriptionLimits(brief.request, change)
         var feedback = ""
         repeat(2) { attempt ->
             val response = model.ask("""
@@ -167,11 +167,12 @@ class RoutinePlanner(
                 Already fixed in place, do not return these: ${fixed.values.map { it.name to it.seconds }} (seconds).
                 Pick $min to ${minOf(max, options.size)} distinct IDs in exercise order.
                 Prefer earlier suitable choices and familiar movements. Keep variety across days.
-                Choose exercises supporting the main goal. Avoid redundant variations within a session.
+                Spread work across all requested muscles, matching the athlete's level.
+                Avoid redundant variations within a session.
                 Aim for 75–90% of the time budget if useful, respecting explicit requests for shorter sessions.
                 Use target for reps per set (typically 6–15), or seconds per set for TIMED/CARDIO.
                 Use realistic working sets, usually 2–4. Return only the remaining exercises.
-                CARDIO has one set. Rest seconds between sets. Allow 4 seconds per rep and 30s per transition.
+                CARDIO has one set. Usually rest 60–120 seconds between strength sets. Allow 4 seconds per rep and 30s per transition.
                 $feedback
                 $menu
             """.trimIndent(), schema)
@@ -181,10 +182,10 @@ class RoutinePlanner(
                 val items = entries.toList().map { node ->
                     val id = node.path("id").asLong(-1)
                     val choice = requireNotNull(options[id]) { "Choose only listed exercise IDs." }
-                    choice.item(node.prescription(choice.tracking))
+                    choice.item(limits.read(node, choice.tracking))
                 }.toMutableList()
                 require(items.distinctBy { it.id }.size == items.size) { "Choose distinct exercise IDs." }
-                choices.balance(items, options, fixed.values)
+                choices.balance(items, options, fixed.values) { exercises.find(it)["primary_muscles"].toString() }
                 fixed.forEach { (slot, item) -> items.add(slot.coerceAtMost(items.size), item) }
                 return DraftDay(name, items).useBudget(brief, change).also { rules.day(brief, it) }
             } catch (error: IllegalArgumentException) {
@@ -193,22 +194,6 @@ class RoutinePlanner(
             }
         }
         error("No generation attempt")
-    }
-}
-
-private fun JsonNode.prescription(type: Tracking): PlanInput = PlanInput().apply {
-    sets = int("sets")
-    rest = int("rest")
-    val value = int("target")
-    require(value > 0) { "Provide a positive working target." }
-    when {
-        type == Tracking.CARDIO -> target = (if (value == 1) 300 else value).toString()
-        type == Tracking.TIMED -> target = (if (value == 1) 30 else value).toString()
-        sets == 1 && value == 1 -> sets = 3
-        else -> {
-            minReps = value
-            maxReps = value
-        }
     }
 }
 

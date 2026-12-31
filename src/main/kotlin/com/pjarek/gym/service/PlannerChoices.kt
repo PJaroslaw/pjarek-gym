@@ -6,7 +6,7 @@ import com.pjarek.gym.model.TrainingBrief
 
 internal data class PlannerChoice(
     val id: Long, val name: String, val tracking: Tracking,
-    val familiar: Boolean, val family: String, val priority: Relevance
+    val familiar: Boolean, val family: String, val primary: Set<String>, val priority: Relevance
 ) {
     val key = movement(name)
 
@@ -34,7 +34,7 @@ internal class PlannerChoices(
         alreadyChosen.addAll(items.map { movement(it.name) })
     }
 
-    private fun candidates(query: String, strength: Boolean): List<PlannerChoice> {
+    private fun candidates(query: String, strength: Boolean, required: Boolean = false): List<PlannerChoice> {
         val rows = cache.getOrPut(query) { search.searchLibrary(query) }
         return rows.mapNotNull { row ->
             val id = row["id"] as Long
@@ -43,13 +43,15 @@ internal class PlannerChoices(
             if (!brief.allows(row, type)) return@mapNotNull null
             val name = row["name"].toString()
             val family = movementFamily(name)
-            PlannerChoice(id, name, type, id in recent, family, focus.relevance(family, row["primary_muscles"].toString()))
+            if (!required && !focus.allowsSuggestion(name, family, row["difficulty"].toString())) return@mapNotNull null
+            val primary = row["primary_muscles"].toString().terms().toSet()
+            PlannerChoice(id, name, type, id in recent, family, primary, focus.relevance(family, primary))
         }.sortedWith(compareBy<PlannerChoice> { it.key in alreadyChosen }.thenByDescending { it.familiar })
     }
 
     fun reserve(term: String, blocked: Set<String>, seconds: Int? = null): DraftItem {
         val query = if (term == "timed core") "abdominals" else term.take(100)
-        val choice = candidates(query, false).firstOrNull {
+        val choice = candidates(query, false, required = true).firstOrNull {
             it.key !in blocked && matchesTerm(term, it.name, it.tracking) &&
                 (seconds == null || (it.tracking == Tracking.CARDIO && it.name.contains("running", true)))
         }
@@ -87,7 +89,8 @@ internal class PlannerChoices(
         return menu.take(30).associateBy { it.id }
     }
 
-    fun balance(items: MutableList<DraftItem>, options: Map<Long, PlannerChoice>, fixed: Collection<DraftItem>) {
+    fun balance(items: MutableList<DraftItem>, options: Map<Long, PlannerChoice>, fixed: Collection<DraftItem>,
+                fixedMuscles: (Long) -> String) {
         if (!focus.balanceDaily) return
         val selected = items.map { options.getValue(it.id) }.toMutableList()
         val required = (items.size + 1) / 2
@@ -99,7 +102,40 @@ internal class PlannerChoices(
             val slot = selected.indices.minBy { selected[it].priority }
             if (selected[slot].priority >= candidate.priority) break
             selected[slot] = candidate
-            items[slot] = candidate.defaultItem()
+        }
+        if (focus.muscles.size > 1) {
+            val reserved = fixed.map { fixedMuscles(it.id).terms().toSet() }
+            distribute(selected, options.values, reserved)
+        }
+        selected.forEachIndexed { index, choice ->
+            val original = items[index]
+            if (choice.id != original.id) {
+                items[index] = if (!original.plan.tracking.timed && !choice.tracking.timed) {
+                    DraftItem(choice.id, choice.name, original.plan.copy(tracking = choice.tracking))
+                } else choice.defaultItem()
+            }
+        }
+    }
+
+    private fun distribute(selected: MutableList<PlannerChoice>, options: Collection<PlannerChoice>,
+                           reserved: List<Set<String>>) {
+        val minimum = maxOf(1, (selected.size + reserved.size) / (focus.muscles.size + 1))
+        repeat(selected.size) {
+            val primary = reserved + selected.map { it.primary }
+            val counts = focus.muscles.associateWith { muscle -> primary.count { muscle in it } }
+            val available = options.filterNot { it in selected }
+            val target = counts.keys.filter { muscle -> available.any { muscle in it.primary } }
+                .minByOrNull { counts.getValue(it) } ?: return
+            val low = counts.getValue(target)
+            // Replace an overrepresented movement first, then use a support slot for an unmet goal.
+            fun coverage(index: Int): Int = selected[index].primary.mapNotNull(counts::get).minOrNull() ?: 0
+            val surplus = selected.indices.filter {
+                selected[it].priority == Relevance.PRIMARY && coverage(it) > low + 1
+            }.maxByOrNull(::coverage)
+            val replace = surplus ?: selected.indices.firstOrNull {
+                low < minimum && selected[it].priority < Relevance.PRIMARY
+            } ?: return
+            selected[replace] = available.first { target in it.primary }
         }
     }
 }

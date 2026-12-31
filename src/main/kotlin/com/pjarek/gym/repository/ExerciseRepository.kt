@@ -79,7 +79,7 @@ class ExerciseRepository(private val jdbc: NamedParameterJdbcTemplate) {
     }
 
     fun library(): List<Map<String, Any?>> = jdbc.query(
-        "SELECT e.id,e.name,e.category,e.equipment,e.primary_muscles,e.source_id FROM exercise e WHERE e.active=TRUE ORDER BY e.name LIMIT 200",
+        "SELECT e.id,e.name,e.category,e.equipment,e.primary_muscles,e.difficulty,e.source_id FROM exercise e WHERE e.active=TRUE ORDER BY e.name LIMIT 200",
         emptyMap<String, Any>(), rows
     )
 
@@ -88,7 +88,7 @@ class ExerciseRepository(private val jdbc: NamedParameterJdbcTemplate) {
 
     fun searchLibrary(query: String, terms: List<String>): List<Map<String, Any?>> =
         search(query, terms, listOf("e.name", "e.primary_muscles", "e.equipment"),
-            "e.id,e.name,e.category,e.equipment,e.primary_muscles,e.source_id", 200)
+            "e.id,e.name,e.category,e.equipment,e.primary_muscles,e.difficulty,e.source_id", 200)
 
     private fun search(query: String, terms: List<String>, fields: List<String>, columns: String, limit: Int): List<Map<String, Any?>> {
         val parameters = mutableMapOf<String, Any>()

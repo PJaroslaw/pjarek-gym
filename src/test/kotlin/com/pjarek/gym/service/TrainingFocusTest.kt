@@ -26,6 +26,11 @@ class TrainingFocusTest {
         assertNotEquals(movementFamily("Inverted Row"), movementFamily("Narrow Stance Squats"))
         assertNotEquals(movementFamily("Wrist Curl"), movementFamily("Dumbbell Bicep Curl"))
         assertEquals(movementFamily("Pullups"), movementFamily("Band Assisted Pull-Up"))
+        assertEquals(movementFamily("Hammer Grip Incline DB Bench Press"),
+            movementFamily("Incline Dumbbell Bench With Palms Facing In"))
+        assertEquals(movementFamily("Arnold Dumbbell Press"), movementFamily("Alternating Cable Shoulder Press"))
+        assertNotEquals(movementFamily("Shoulder Press"), movementFamily("Chest Press"))
+        assertNotEquals(movementFamily("Incline Bench Pull"), movementFamily("Incline Bench Press"))
     }
 
     @Test
@@ -42,7 +47,7 @@ class TrainingFocusTest {
         val options = choices.options(listOf("bridge"), setOf(movement("Chin-Up")), emptyList(), 2)
         assertEquals(setOf(3L, 4L, 5L), options.keys)
         val selected = mutableListOf(DraftItem(5, "Single Leg Glute Bridge", plan), DraftItem(4, "Cable Row", plan))
-        choices.balance(selected, options, emptyList())
+        choices.balance(selected, options, emptyList()) { error("No fixed items") }
         assertEquals(listOf(3L, 4L), selected.map { it.id })
         val locked = choices.options(listOf("bridge"), emptySet(), listOf(assisted), 2)
         assertEquals(setOf(4L, 5L), locked.keys)
@@ -71,5 +76,42 @@ class TrainingFocusTest {
         assertEquals(day, day.useBudget(brief.copy(request = "Only 2 sets"), ""))
         assertEquals(day, day.useBudget(brief.copy(minutes = day.minutes.toInt()), ""))
         assertTrue(day.useBudget(brief.copy(request = "Beginner"), "").items.all { it.plan.sets <= 3 })
+    }
+
+    @Test
+    fun `catalog level and skill demands constrain automatic suggestions even when refining a draft`() {
+        val novice = TrainingFocus(brief.copy(request = "Beginner legs"), "Add more variety")
+        assertFalse(novice.allowsSuggestion("Lift", "lift", "intermediate"))
+        val intermediate = TrainingFocus(brief, "")
+        assertTrue(intermediate.allowsSuggestion("Lift", "lift", "intermediate"))
+        assertFalse(intermediate.allowsSuggestion("Lift", "lift", "expert"))
+        val expert = TrainingFocus(brief, "Advanced athlete")
+        assertTrue(expert.allowsSuggestion("Lift", "lift", "expert"))
+        val progression = TrainingFocus(brief.copy(include = "assisted pull-ups"), "Advanced athlete")
+        for (name in listOf("Kipping Muscle Up", "Muscle Up", "Wide-Grip Rear Pull-Up", "Weighted One Arm Chin-Up")) {
+            assertFalse(progression.allowsSuggestion(name, movementFamily(name), "intermediate"), name)
+        }
+        assertTrue(expert.allowsSuggestion("Muscle Up", "muscle-up", "intermediate"))
+        assertTrue(progression.allowsSuggestion("Band Assisted Pull-Up", "pull-up", "beginner"))
+    }
+
+    @Test
+    fun `rebalance multiple requested muscles while counting locked exercises and respecting the available menu`() {
+        val goal = brief.copy(request = "Glutes and hamstrings", count = 6)
+        val choices = PlannerChoices(search, goal, emptyMap(), emptySet(), "")
+        val menu = (1L..7L).associateWith { id ->
+            val muscle = if (id <= 5) "glutes" else "hamstrings"
+            PlannerChoice(id, "Lift $id", Tracking.WEIGHTED, false, "lift$id", setOf(muscle), Relevance.PRIMARY)
+        }
+        val fixed = listOf(DraftItem(8, "Locked hamstring curl", plan, true))
+        val items = menu.values.take(5).map { DraftItem(it.id, it.name, plan) }.toMutableList()
+        choices.balance(items, menu, fixed) { "hamstrings" }
+        assertEquals(2, items.count { it.id in 6L..7L })
+        assertEquals(5, items.distinctBy { it.id }.size)
+        assertTrue(items.all { it.plan == plan })
+        val split = PlannerChoices(search, goal.copy(request = "Split. Day 1 glutes. Day 2 hamstrings."), emptyMap(), emptySet(), "")
+        val first = menu.values.take(5).map { DraftItem(it.id, it.name, plan) }.toMutableList()
+        split.balance(first, menu, emptyList()) { error("No fixed items") }
+        assertTrue(first.all { it.id <= 5 })
     }
 }

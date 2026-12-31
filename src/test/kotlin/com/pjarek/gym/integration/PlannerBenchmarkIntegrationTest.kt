@@ -5,6 +5,7 @@ import com.pjarek.gym.model.TrainingDraft
 import com.pjarek.gym.service.RoutinePlanner
 import com.pjarek.gym.service.movementFamily
 import java.util.UUID
+import kotlin.math.abs
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
@@ -81,24 +82,38 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
             val groups = day.items.groupBy { movementFamily(it.name) }
             val repeats = groups.filterValues { it.size > 1 }.keys
             val percent = day.minutes * 100 / draft.brief.minutes
-            val muscles = day.items.map { item ->
-                jdbc.queryForObject("SELECT primary_muscles FROM exercise WHERE id=?", String::class.java, item.id).orEmpty()
+            val exercises = day.items.map { item ->
+                jdbc.queryForMap("SELECT primary_muscles, difficulty FROM exercise WHERE id=?", item.id)
             }
+            val muscles = exercises.map { it["primary_muscles"].toString() }
             println("PLANNER quality ${day.name} time=$percent% repeated=$repeats primary=$muscles")
             val check: () -> Unit = {
                 assertTrue(percent >= 60, "${day.name} uses only $percent% of the available time")
                 assertTrue(repeats.isEmpty(), "${day.name} repeats $repeats")
+                for (item in day.items.filterNot { it.plan.tracking.timed }) {
+                    assertTrue(item.plan.maxReps!! in 3..20 && item.plan.rest in 30..180 && item.plan.sets in 1..5,
+                        "Unexpected prescription for ${item.name}: ${item.plan}")
+                }
                 when {
                     request.startsWith("Intermediate") -> {
                         assertTrue(day.items.any { Regex("(?i)(pull|chin)[ -]?up").containsMatchIn(it.name) },
                             "${day.name} lacks pull-up practice")
+                        assertTrue(exercises.none { it["difficulty"] == "expert" })
+                        assertTrue(day.items.none { it.plan.tracking == Tracking.ADDED ||
+                            Regex("(?i)muscle[ -]?up|kipping|rear pull").containsMatchIn(it.name) },
+                            "Unexpected advanced variation in ${day.name}")
                         assertTrue(muscles.none { it == "neck" }, "Unrelated neck exercise in ${day.name}")
                     }
-                    request.startsWith("Beginner") ->
+                    request.startsWith("Beginner") -> {
+                        assertTrue(exercises.all { it["difficulty"] == "beginner" })
                         assertTrue(muscles.count { "abdominals" in it } >= 2, "Too little core work in ${day.name}")
-                    request.startsWith("Advanced") ->
-                        assertTrue(muscles.count { "chest" in it || "shoulders" in it } >= 3,
-                            "Too little chest and shoulder work in ${day.name}")
+                    }
+                    request.startsWith("Advanced") -> {
+                        val chest = muscles.count { "chest" in it }
+                        val shoulders = muscles.count { "shoulders" in it }
+                        assertTrue(chest >= 2 && shoulders >= 2 && abs(chest - shoulders) <= 1,
+                            "Uneven chest ($chest) and shoulder ($shoulders) coverage in ${day.name}")
+                    }
                 }
             }
             check
