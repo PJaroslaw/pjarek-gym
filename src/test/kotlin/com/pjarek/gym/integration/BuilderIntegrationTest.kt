@@ -137,6 +137,7 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         val preview = page().response.contentAsString
         assertPostFormsHaveOneCsrfToken(preview)
         assertTrue(preview.contains("Plank") && preview.contains("data-exercise-picker"))
+        assertTrue("aria-label=\"View details for Plank\"" in preview && "data-preview-id=\"$id\"" in preview)
         assertTrue("aria-label=\"Lock Plank\"" in preview)
         assertTrue("aria-label=\"Edit or replace Plank\"" in preview)
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM routine WHERE owner_id=?", Int::class.java, owner))
@@ -209,6 +210,14 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         assertEquals(listOf("Standing Military Press", "Cable Crossover"), review.choices.map { it.suggestion })
         assertEquals(setOf("Pull-ups"), review.exact.keys)
         val version = revision()
+        review.choices.forEach { choice ->
+            assertTrue("aria-label=\"View details for ${choice.suggestion}\"" in html)
+            assertTrue("data-preview-id=\"${choice.id}\"" in html)
+        }
+        mockMvc.perform(get("/exercise/${review.choices.last().id}/preview").session(session).with(athlete))
+            .andExpect(status().isOk)
+            .andExpect(content().string(containsString("Cable Crossover")))
+        assertEquals(version, revision())
         submit("save").andExpect(flash().attributeExists("errorMessage"))
         submit("match", version, "exerciseId" to "1").andExpect(flash().attributeExists("errorMessage"))
         val press = review.choices.first().id.toString()
@@ -248,12 +257,14 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         mockMvc.perform(multipart(url).file(MockMultipartFile("source", "plan.png", "image/png", bytes.toByteArray()))
             .session(session).with(athlete).with(csrf()).param("revision", revision()).param("action", "import"))
             .andExpect(flash().attributeCount(0))
-        val review = page().modelAndView!!.model["pendingImport"] as ImportReview
+        val reviewPage = page()
+        val review = reviewPage.modelAndView!!.model["pendingImport"] as ImportReview
         assertNull(review.choices.single().id)
+        assertFalse("data-preview-id" in reviewPage.response.contentAsString)
         val id = jdbc.queryForObject("SELECT id FROM exercise WHERE name='Plank'", Long::class.java)!!
         submit("match", revision(), "exerciseId" to id.toString()).andExpect(flash().attributeCount(0))
         val html = page().response.contentAsString
-        assertEquals(2, Regex("<strong>Plank</strong>").findAll(html).count())
+        assertEquals(2, Regex(">Plank</button>").findAll(html).count())
         verify(model).readImage(anyString(), anyMap(), any(ByteArray::class.java) ?: byteArrayOf())
     }
 

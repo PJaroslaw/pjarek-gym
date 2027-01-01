@@ -37,7 +37,9 @@
       <div class="routine-item-row" th:each="item:${items}" th:if="${item.day_id == day.id}">
         <div class="routine-item-main">
           <span>
-            <strong th:text="${item.exercise_name}">Exercise</strong>
+            <button
+              th:replace="~{fragments/exercise-picker :: nameLink(${item.exercise_id}, ${item.exercise_name})}"
+            ></button>
             <small
               th:text="${item.planLabel + (item.tracking == 'CARDIO' ? '' : ' · ' + item.rest_seconds + 's rest')}"
             >
@@ -51,12 +53,9 @@
               method="post"
               th:action="@{/routines/{id}/items/{itemId}/edit(id=${routine.id},itemId=${item.id})}"
             >
-              <label>
-                Exercise
-                <div
-                  th:replace="~{fragments/exercise-picker :: picker(null, ${item.exercise_id}, ${item.exercise_name})}"
-                ></div>
-              </label>
+              <div
+                th:replace="~{fragments/exercise-picker :: picker(${'edit-' + item.id}, 'Exercise', ${item.exercise_id}, ${item.exercise_name}, null)}"
+              ></div>
               <div th:replace="~{fragments/tracking :: plan(${item})}"></div>
               <button class="button secondary small">Save changes</button>
             </form>
@@ -73,10 +72,9 @@
       </div>
       <form class="add-item-form" method="post" th:action="@{/routines/{id}/items(id=${routine.id})}">
         <input type="hidden" name="dayId" th:value="${day.id}" />
-        <label>
-          Exercise
-          <div th:replace="~{fragments/exercise-picker :: picker(null, null, null)}"></div>
-        </label>
+        <div
+          th:replace="~{fragments/exercise-picker :: picker(${'add-' + day.id}, 'Exercise', null, null, null)}"
+        ></div>
         <div th:replace="~{fragments/tracking :: plan(${null})}"></div>
         <button class="button secondary small">＋ Add exercise</button>
       </form>

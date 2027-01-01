@@ -158,7 +158,7 @@
           th:action="@{/workouts/{id}/exercises/{itemId}/replace(id=${workout.id},itemId=${currentItem.id})}"
         >
           <input type="hidden" name="currentExerciseId" th:value="${currentItem.exercise_id}" />
-          <div th:replace="~{fragments/exercise-picker :: picker('replacement-search', null, null)}"></div>
+          <div th:replace="~{fragments/exercise-picker :: picker('replacement-search', null, null, null, null)}"></div>
           <button class="button primary">Replace</button>
         </form>
       </details>
@@ -305,7 +305,7 @@
   <section class="panel add-workout-exercise" th:if="${workout.status == 'IN_PROGRESS'}">
     <h2>Add an exercise</h2>
     <form class="workout-picker" method="post" th:action="@{/workouts/{id}/exercises(id=${workout.id})}">
-      <div th:replace="~{fragments/exercise-picker :: picker('workout-search', null, null)}"></div>
+      <div th:replace="~{fragments/exercise-picker :: picker('workout-search', null, null, null, null)}"></div>
       <button class="button secondary">＋ Add</button>
     </form>
   </section>

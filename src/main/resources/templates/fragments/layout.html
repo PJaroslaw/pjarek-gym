@@ -7,9 +7,9 @@
     <meta name="csrf-header" th:content="${_csrf.headerName}" />
     <title th:text="${title} + ' · PJarek Gym Log'">PJarek Gym Log</title>
     <link rel="icon" type="image/x-icon" href="/favicon.ico?v=png-logo-1" />
-    <link rel="stylesheet" href="/assets/app.css?v=draft-editor-1" />
+    <link rel="stylesheet" href="/assets/app.css?v=exercise-preview-2" />
     <script defer src="/assets/htmx.min.js"></script>
-    <script defer src="/assets/app.js?v=workout-replace-1"></script>
+    <script defer src="/assets/app.js?v=exercise-preview-2"></script>
     <script defer src="/assets/tracking.js?v=tracking-1"></script>
   </head>
   <body th:fragment="shell(navActive,content)" th:attr="data-theme=${#strings.toLowerCase(themeMode)}">
@@ -73,5 +73,12 @@
         <a href="/exercise-db/LICENSE.md">Exercise data license</a>
       </footer>
     </div>
+    <dialog class="exercise-preview" aria-labelledby="exercise-preview-title">
+      <form method="dialog">
+        <strong id="exercise-preview-title">Exercise details</strong>
+        <button class="button secondary small" autofocus>Close</button>
+      </form>
+      <div class="exercise-preview-content" aria-live="polite"></div>
+    </dialog>
   </body>
 </html>

@@ -46,7 +46,11 @@ class PastWorkoutIntegrationTest : IntegrationTestSupport() {
         assertPostFormsHaveOneCsrfToken(form)
         assertTrue(form.contains("2025-04-14T"))
         assertTrue(form.contains("Push day"))
-        assertTrue(form.contains("Incline Dumbbell Press"))
+        assertTrue(form.contains("View details for Incline Dumbbell Press"))
+        assertTrue(form.contains("data-preview-id=\"$exerciseId\""))
+        val template = form.substringAfter("<template data-new-exercise", "").substringBefore("</template>")
+        assertTrue("data-exercise-picker" in template && "exercise-details-link" in template)
+        assertTrue("exercises[0].name" in template && "exercises[0].exerciseId" in template)
         assertTrue(form.contains("exercises[0].sets[2].reps"))
         assertTrue(form.contains("exercises[1].sets[1].weight"))
         assertTrue(form.contains("value=\"9\""))
@@ -84,6 +88,17 @@ class PastWorkoutIntegrationTest : IntegrationTestSupport() {
         assertEquals(BigDecimal("45.36"), row["weight"])
         assertEquals("IN_PROGRESS", jdbc.queryForObject("SELECT status FROM workout WHERE id=?", String::class.java, live))
         mockMvc.perform(get("/?day=2025-04-14").with(athlete)).andExpect(content().string(containsString("Push day")))
+    }
+
+    @Test
+    fun `past workout validation keeps the selected exercise available for preview`() {
+        val form = mockMvc.perform(workout().param("exercises[0].name", "Incline Dumbbell Press")
+            .with { it.setParameter("durationMinutes", "0"); it })
+            .andExpect(status().isOk).andReturn().response.contentAsString
+        val picker = form.substringBefore("<template")
+        assertTrue("data-preview-id=\"$exerciseId\"" in picker)
+        assertTrue("View details for Incline Dumbbell Press" in picker)
+        assertTrue("name=\"exercises[0].exerciseId\"" in picker)
     }
 
     @Test

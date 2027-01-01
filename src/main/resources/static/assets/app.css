@@ -17,7 +17,7 @@
 .icon-button.danger:hover{background:#5a2d25;border-color:#bd6653;color:#fff0ed}
 .exercise-picker{position:relative;min-width:0}
 .exercise-picker-search{width:100%;min-width:0}
-.exercise-picker-results{position:absolute;z-index:5;top:calc(100% + 3px);left:0;right:0;max-height:260px;overflow:auto;padding:4px;background:var(--panel-2);border:1px solid var(--line);border-radius:7px;box-shadow:0 12px 28px #0008}
+.exercise-picker-results{margin-top:4px;max-height:min(300px,40dvh);overflow:auto;overscroll-behavior:contain;padding:4px;background:var(--panel-2);border:1px solid var(--line);border-radius:7px}
 .exercise-picker-results[hidden]{display:none}
 .exercise-picker-option{display:block;width:100%;padding:8px 10px;text-align:left;border:0;border-radius:4px;background:transparent;color:var(--text);font:inherit;font-size:13px;cursor:pointer}
 .exercise-picker-option:hover,.exercise-picker-option:focus{outline:none;background:#29332d;color:var(--mint)}
@@ -52,7 +52,8 @@
 .workout-picker .exercise-picker{display:contents}
 .workout-picker .exercise-picker-search{font-size:16px;min-height:44px;scroll-margin-top:130px}
 .workout-picker .button,.workout-picker .exercise-picker-option{min-height:44px}
-.workout-picker .exercise-picker-results{grid-column:1/-1;grid-row:2;position:static;max-height:min(260px,35dvh);box-shadow:none;overscroll-behavior:contain}
+.workout-picker .exercise-picker-heading,.workout-picker .exercise-picker-results{grid-column:1/-1;order:1}
+.workout-picker .exercise-picker-results{margin-top:0;max-height:min(260px,35dvh)}
 .workout-picker .exercise-picker-option{font-size:15px;overflow-wrap:anywhere}
 @media(max-width:620px){
   .workout-page-actions .button{width:100%;padding-inline:8px}
@@ -287,19 +288,18 @@ select option{background:var(--option-bg);color:var(--option-color)}
 .day-heading>div:first-child{min-width:0}
 .day-heading>.action-row{flex:0 0 auto}
 .routine-item-row{padding:13px 2px;border-top:1px solid var(--line)}
-.routine-item-main{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:start;column-gap:12px;row-gap:12px;min-width:0}
-.routine-item-main>span{grid-column:1;grid-row:1;display:grid;gap:3px;min-width:0}
-.routine-item-main strong{font-size:13px}
+.routine-item-main{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:12px;row-gap:12px;min-width:0}
+.routine-item-main>span{grid-column:1/-1;grid-row:1;display:grid;gap:3px;min-width:0}
 .routine-item-main small{font-size:11px;color:var(--row-small-color)}
-.routine-item-edit{display:contents;flex:initial;margin:0;color:var(--muted);font-size:11px}
-.routine-item-edit>summary{grid-column:2;grid-row:1;align-self:start;list-style:none;cursor:pointer;color:var(--mint);font-size:12px;font-weight:600;padding:7px 0;white-space:nowrap}
+.routine-item-edit{display:block;min-width:0;grid-column:1/-1;grid-row:2;margin:0;color:var(--muted);font-size:11px}
+.routine-item-edit>summary{display:flex;align-items:center;width:fit-content;min-height:40px;list-style:none;cursor:pointer;color:var(--mint);font-size:12px;font-weight:600;padding:7px 0;white-space:nowrap}
 .routine-item-edit>summary::-webkit-details-marker{display:none}
 .routine-item-edit>summary:focus-visible{outline:2px solid #79a84d;outline-offset:3px;border-radius:3px}
-.routine-item-edit .routine-item-edit-form{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;margin:2px 0 0;padding:14px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px}
+.routine-item-edit .routine-item-edit-form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;margin:2px 0 0;padding:14px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px}
 .routine-item-edit-form>label{display:grid;gap:6px;font-size:11px;color:var(--muted)}
 .routine-item-edit-form .rep-range-inputs{grid-template-columns:repeat(4,minmax(0,1fr))}
 .routine-item-edit-form>button{justify-self:end}
-.routine-item-delete{grid-column:3;grid-row:1;display:flex;justify-content:flex-end;margin:0;padding:0}
+.routine-item-delete{grid-column:2;grid-row:2;align-self:start;justify-self:end;margin:0;padding:0}
 .day-danger-zone,.routine-danger-zone,.user-delete-zone{display:flex;justify-content:flex-end;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .day-danger-zone form,.routine-danger-zone form,.user-delete-zone form{margin:0}
 .workout-record-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:10px}
@@ -467,16 +467,17 @@ select option{background:var(--option-bg);color:var(--option-color)}
 .builder-check input{width:auto}
 .builder-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}
 .builder summary{cursor:pointer;font-weight:600}
-.draft-item-heading{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.draft-item-heading{align-items:center}
+.draft-item-heading>span{grid-column:1}
 .draft-item-heading .button{min-height:40px}
-.builder .routine-item-edit{display:block;min-width:0;margin-top:4px}
-.builder .routine-item-edit>summary{display:flex;align-items:center;gap:8px;width:fit-content;min-height:40px;font-size:13px}
+.builder .routine-item-edit{margin-top:4px}
+.builder .routine-item-edit>summary{gap:8px;font-size:13px}
 .builder .routine-item-edit>summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
 .builder .routine-item-edit[open]>summary::after{transform:rotate(225deg) translate(-1px,-1px)}
 .builder .routine-item-edit-form>label{min-width:0;font-size:13px}
 @media(max-width:620px){
- .builder .routine-item-edit-form :is(input,select){font-size:16px}
- .builder .routine-item-edit-form>button{width:100%;min-height:44px}
+ .routine-item-edit-form :is(input,select){font-size:16px}
+ .routine-item-edit-form>button{width:100%;min-height:44px}
 }
 .builder [aria-busy] button{cursor:progress;opacity:.75}
 
@@ -498,3 +499,30 @@ select option{background:var(--option-bg);color:var(--option-color)}
 .split-card select,.split-card input,.split-pair input{min-width:0;width:100%;padding:10px 8px}
 .split-card select{background:var(--input-bg);border:1px solid var(--input-border);color:var(--text);border-radius:7px;font:inherit}
 @media(max-width:480px){.builder-fields input,.builder-fields textarea,.split-card select{font-size:16px}.split-card>summary{padding:12px}.split-pair{gap:8px}}
+
+/* Exercise details and picker results */
+.exercise-name-link,.exercise-details-link{background:none;border:0;padding:0;cursor:pointer;font:inherit;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.exercise-name-link{justify-self:start;text-align:left;color:var(--text);text-decoration:underline;text-decoration-color:var(--mint);text-underline-offset:4px;min-height:36px}
+.exercise-details-link{color:var(--mint);min-height:44px;font-size:13px;white-space:nowrap}
+.exercise-picker-heading,.exercise-picker-result,.exercise-preview form{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.exercise-picker-heading:has(label){min-height:44px}
+.exercise-picker-heading:not(:has(label)):has([hidden]){display:none}
+.exercise-picker-heading:not(:has(label)){justify-content:flex-end}
+.past-exercise .exercise-name-link{font-size:inherit}
+.exercise-picker-heading label{color:var(--text);font-size:13px;overflow-wrap:anywhere}
+.exercise-picker-result{padding-right:10px}
+.exercise-picker-result+.exercise-picker-result{border-top:1px solid var(--line)}
+.exercise-picker-result .exercise-picker-option{min-height:44px;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.exercise-picker .exercise-picker-search{font-size:16px;min-height:44px}
+body:has(.exercise-preview[open]){overflow:hidden}
+.exercise-preview{width:min(480px,94vw);max-height:88dvh;padding:0;margin:auto;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:14px;overscroll-behavior:contain}
+.exercise-preview::backdrop{background:#0009}
+.exercise-preview form{position:sticky;top:0;background:var(--panel);padding:10px 16px;border-bottom:1px solid var(--line)}
+.exercise-preview .button{min-height:42px}
+.exercise-preview-content{padding:16px;overflow-wrap:anywhere}
+.exercise-preview .detail-layout{display:block;padding:0;margin:0;border:0;box-shadow:none}
+.exercise-preview .exercise-photo{min-height:0;margin-bottom:16px}
+.exercise-preview .exercise-photo img{height:clamp(140px,26dvh,230px)}
+.exercise-preview h1{font-size:23px}
+.exercise-preview h2{font-size:17px}
+.exercise-preview .instructions{font-size:15px;line-height:1.6;margin-bottom:0}

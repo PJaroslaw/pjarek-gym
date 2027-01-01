@@ -3,6 +3,7 @@ package com.pjarek.gym.integration
 import java.util.UUID
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.hasItem
+import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.Test
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -28,6 +29,30 @@ class ExerciseSearchIntegrationTest : IntegrationTestSupport() {
             .with(user("exercise-search-test")))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$").isEmpty)
+    }
+
+    @Test
+    fun `exercise preview shares library instructions without actions`() {
+        val id = jdbc.queryForObject("SELECT id FROM exercise WHERE name='Cable Crossover'", Long::class.java)!!
+        val athlete = user("exercise-search-test")
+        mockMvc.perform(get("/exercise/$id/preview").with(athlete))
+            .andExpect(status().isOk)
+            .andExpect(content().string(containsString("Cable Crossover")))
+            .andExpect(content().string(containsString("/exercise-images/")))
+            .andExpect(content().string(containsString("chest")))
+            .andExpect(content().string(containsString("How to do it")))
+            .andExpect(content().string(not(containsString("<form"))))
+        mockMvc.perform(get("/exercise/$id").with(athlete))
+            .andExpect(status().isOk)
+            .andExpect(content().string(containsString("Save preference")))
+            .andExpect(content().string(containsString("Start quick workout")))
+    }
+
+    @Test
+    fun `exercise preview requires authentication and handles missing exercises`() {
+        mockMvc.perform(get("/exercise/1/preview")).andExpect(status().is3xxRedirection)
+        mockMvc.perform(get("/exercise/9223372036854775807/preview").with(user("exercise-search-test")))
+            .andExpect(status().isNotFound)
     }
 
     @Test
