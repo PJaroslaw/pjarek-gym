@@ -44,3 +44,9 @@ The app seeds a bundled exercise catalog if the database is empty, then synchron
 Both named volumes contain persistent application data. Back up PostgreSQL and the `exercise_images` volume before moving or replacing a deployment. `docker compose down` stops the services while preserving volumes. Do not use `docker compose down -v` for routine upgrades or debugging; it deletes persistent data.
 
 For a release, manually dispatch the Docker workflow from `main` with the current project version prefixed by `v` (for example, `v0.1.0`). The workflow verifies the app, publishes and signs the versioned image plus `latest`, creates a GitHub release with generated notes, and opens a signed draft PR for the next minor project version. Review and merge that version PR before the next release. After reviewing a release, pull the new image and recreate the app container. The database migration runs during application startup. Review the release notes and migration files before deployment, and keep a database backup for schema changes. See [Data and migrations](data-and-migrations.md) for the schema policy.
+
+## Optional local routine model
+
+Leave `APP_AI_URL` empty to disable generation. For a local app, set it to `http://127.0.0.1:11434` and run `ollama pull qwen3:4b-instruct`. Override `APP_AI_MODEL` for another model with structured JSON support. The URL must be reachable from the application. For Compose, attach the Ollama container to the app network and use its service name, for example `http://ollama:11434`. Keep Ollama private. A host loopback address inside the app container points back to the app.
+
+Requests use 4096 context tokens and a 90 second timeout per call. Only configure a trusted provider. It receives training requests, proposed routines, exercise names, IDs and tracking suggestions. Keep identifying details out of prompts.

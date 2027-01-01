@@ -38,3 +38,11 @@ npm run format:check
 ## Code layout
 
 Kotlin sources are under `src/main/kotlin/com/pjarek/gym`. Put HTTP adapters in `controller`, business rules and coordination in `service`, SQL in `repository`, shared data classes in `model`, typed JDBC mappings in `mapper`, and Spring configuration in `config`. Repositories use `NamedParameterJdbcTemplate` and row mappers. Put focused unit tests in matching test packages and PostgreSQL application flows in `src/test/kotlin/com/pjarek/gym/integration`. Keep imports instead of fully qualified names in code. Add happy-path and failure-path tests for changed behavior. See [Architecture](architecture.md) for the component map and [Data and migrations](data-and-migrations.md) for schema conventions.
+
+## Evaluate a local model
+
+With Docker and a running Ollama instance, run the following from the repository root. This opt-in suite uses the disposable PostgreSQL catalog. It sends four synthetic training requests and reports elapsed time and plans in the Gradle test report. Compare results across runs, including exercise order and variety. The normal tests use a local HTTP stub.
+
+```sh
+APP_AI_URL=http://127.0.0.1:11434 RUN_PLANNER_BENCHMARK=true ./gradlew integrationTest --tests '*PlannerBenchmarkIntegrationTest' --rerun-tasks --info
+```

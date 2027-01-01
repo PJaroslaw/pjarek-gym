@@ -4,6 +4,8 @@
 
 The catalog is imported from `yuhonas/free-exercise-db`. Exercise IDs are numeric catalog identifiers; `source_id` identifies the upstream record. The exercise picker searches names. The full library searches names, primary-muscle metadata, and equipment. Search terms may be entered in any order and tolerate misspellings through PostgreSQL's `pg_trgm` extension.
 
+For AI routine generation, the planner checks exercise names as well as catalog equipment. A `body only` plan excludes variants such as push-ups on a dumbbell and decline crunches on a bench.
+
 ## Tracking choices
 
 The library suggests tracking from the exercise name, category and equipment. Open an exercise to save **My default tracking** for your account. Choose **Library default** and save to clear the preference. This choice applies to new routine items and ad hoc exercises.
