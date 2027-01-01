@@ -53,6 +53,10 @@ Ollama requests use 4096 context tokens. The app allows five seconds to connect 
 
 The app asks Ollama to keep the model loaded for 30 minutes after each call. Set `APP_AI_KEEP_ALIVE_MINUTES` to 0 for immediate unloading or 1–1440 for a different idle period. Longer periods can reduce cold starts but occupy memory while idle. Ollama may evict a model earlier under memory pressure. This setting does not apply to OpenAI-compatible endpoints.
 
+Opening the empty **Create with AI** form starts loading the Ollama text model in the background by default. This can occupy GPU memory even if the user leaves without submitting a request. To disable preloading while keeping normal model calls and their idle period, set `APP_AI_WARM_UP=false`. A zero keep-alive also disables preloading. Warm-up skips OpenAI-compatible providers and the separate vision model.
+
+To check a cold start, open the form when the model is unloaded, then run `ollama ps` on the Ollama host or inside its container. The configured text model should appear once loading finishes, before you submit any text. The command-line planner benchmark bypasses the web form and measures normal requests without this warm-up.
+
 Only configure a trusted provider. It receives training requests, proposed routines, exercise names, IDs and tracking suggestions. Keep identifying details out of prompts.
 
 ### Provider choice and imports

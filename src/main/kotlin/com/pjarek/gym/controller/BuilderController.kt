@@ -48,6 +48,7 @@ class BuilderController(
         model.addAttribute("revision", state.revision)
         model.addAttribute("pendingImport", state.pendingImport)
         val review = model.getAttribute("review") as? TrainingBrief ?: draft?.brief
+        if (review == null && state.pendingImport == null) planner.warmUp()
         model.addAttribute("brief", review)
         model.addAttribute("sessions", review?.let { brief ->
             brief.sessions.ifEmpty { List(brief.days) { SessionSpec(draft?.days?.getOrNull(it)?.name.orEmpty().take(80), brief.minutes) } }

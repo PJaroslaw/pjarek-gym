@@ -70,7 +70,9 @@ Users can select KG or LB display and LIGHT, DARK, or SYSTEM appearance in Setti
 
 ## Create with AI
 
-When enabled, open **Routines → Create with AI**. Describe your goals, experience and limitations, then review the proposed name, schedule and restrictions. Use catalog equipment names such as `body only`, `machine`, `bands`, `cable`, `barbell` and `dumbbell`. Blank equipment permits all categories. The exercise count applies to each non-cardio session and includes warm-ups and holds. Zero lets the planner choose.
+When enabled, open **Routines → Create with AI**. By default, Ollama starts loading the text model while you type. You can submit immediately, though the first response may still take longer if loading is in progress.
+
+Describe your goals, experience and limitations, then review the proposed name, schedule and restrictions. Use catalog equipment names such as `body only`, `machine`, `bands`, `cable`, `barbell` and `dumbbell`. Blank equipment permits all categories. The exercise count applies to each non-cardio session and includes warm-ups and holds. Zero lets the planner choose.
 
 **Training split** separates weekly visits from the sessions in your routine. For example, ask for 2–3 visits a week, one hour on the treadmill and 1–1.5 hour push, pull and leg workouts. The builder proposes a 60-minute cardio session, Push + Legs and Pull + Legs. Select **Separate push, pull and legs** to use three strength sessions instead. With two weekly visits, do cardio and the next strength session. With three, do cardio and the next two strength sessions. Continue where you left off the following week.
 

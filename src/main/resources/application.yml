@@ -35,6 +35,7 @@ app:
     model: ${APP_AI_MODEL:qwen3:4b-instruct}
     timeout-seconds: ${APP_AI_TIMEOUT_SECONDS:240}
     keep-alive-minutes: ${APP_AI_KEEP_ALIVE_MINUTES:30}
+    warm-up: ${APP_AI_WARM_UP:true}
     provider: ${APP_AI_PROVIDER:ollama}
     key: ${APP_AI_KEY:}
     vision: ${APP_AI_VISION:}
