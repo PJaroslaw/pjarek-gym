@@ -40,6 +40,24 @@ class PlanningTest {
     }
 
     @Test
+    fun `body only checks equipment hidden by bodyweight catalog labels in selection and validation`() {
+        fun exercise(name: String) = row + ("name" to name)
+        assertTrue(brief.allows(exercise("Pushups"), Tracking.BODYWEIGHT))
+        for (name in listOf("Close-Grip Push-Up off of a Dumbbell", "Incline Push-Up", "Decline Crunch")) {
+            val variant = exercise(name)
+            val tracking = Tracking.suggest(variant)
+            assertEquals(Tracking.BODYWEIGHT, tracking)
+            assertFalse(brief.allows(variant, tracking), name)
+            `when`(repo.active(4)).thenReturn(true)
+            `when`(repo.find(4)).thenReturn(variant)
+            val item = DraftItem(4, name, ExercisePlan(tracking, 2, 8, 10, null, 60))
+            val draft = TrainingDraft(brief, listOf(DraftDay("Strength", listOf(item))))
+            assertThrows(IllegalArgumentException::class.java) { rules.validate(draft) }
+            rules.validate(draft.copy(brief = brief.copy(equipment = "")))
+        }
+    }
+
+    @Test
     fun `Ollama gets bounded schema and original request even when repairing an invented ID`() {
         val mapper = JsonMapper.builder().build()
         val responses = ArrayDeque(listOf(

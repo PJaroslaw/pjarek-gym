@@ -33,10 +33,16 @@ internal fun matchesTerm(term: String, name: String, tracking: Tracking): Boolea
     }
 }
 
+private val needsProp = Regex(
+    """dumbbell|barbell|kettlebell|towel|elevated|hanging|incline push.?up|decline (?:oblique |reverse )?crunch|step.?up""",
+    RegexOption.IGNORE_CASE
+)
+
 internal fun TrainingBrief.allows(row: Map<String, Any?>, tracking: Tracking): Boolean {
     val gear = row["equipment"].toString().lowercase()
     val name = row["name"].toString()
     val allowed = equipment.terms()
+    if (allowed == listOf("body only") && needsProp.containsMatchIn(name)) return false
     if (allowed.isNotEmpty() && gear !in allowed) return false
     if (allowed == listOf("body only") && (tracking !in listOf(Tracking.BODYWEIGHT, Tracking.TIMED, Tracking.CARDIO) ||
             Regex("pull.?up|chin.?up|bench|chair|bar |suspend|box |dip\\b|ball", RegexOption.IGNORE_CASE).containsMatchIn(name))) return false
