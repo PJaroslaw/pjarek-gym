@@ -22,7 +22,7 @@ internal fun TrainingBrief.sharedLegDays(): List<Int> {
 
 /** Budget legs once across the pair. The other session can be complete or have only locked work so far. */
 internal class SharedLegDay(
-    push: Boolean,
+    private val push: Boolean,
     other: List<DraftItem>,
     otherPrimary: (Long) -> Set<String>
 ) {
@@ -34,6 +34,26 @@ internal class SharedLegDay(
     ) else listOf(setOf("pull-up", "pulldown"), setOf("row"), setOf("arm curl"))
     private val legPatterns = if (push) listOf(kneeDominant, setOf("leg extension", "calf raise"))
         else listOf(hipDominant, setOf("leg curl"))
+
+    fun weeklySlots(remaining: List<String>, positions: List<Int>, lastDay: Boolean): List<Pair<String, Int>> {
+        val due = if (lastDay) remaining else {
+            val byDay = remaining.groupBy { preferredDay(movementFamily(it)) }
+            val preferred = byDay[true].orEmpty()
+            val share = (remaining.size + 1) / 2
+            preferred + byDay[null].orEmpty().take((share - preferred.size).coerceAtLeast(0))
+        }
+        val (lower, upper) = due.partition { movementFamily(it) in lowerFamilies }
+        // Leave room for an upper-body opener when only lower-body lifts are required.
+        val start = if (upper.isEmpty() && positions.firstOrNull() == 0 && positions.size > due.size) 1 else 0
+        return (upper + lower).zip(positions.drop(start))
+    }
+
+    private fun preferredDay(family: String): Boolean? = when (family) {
+        in kneeDominant, "leg extension", "calf raise", "chest press", "chest fly", "shoulder press",
+        "push-up", "dip", "lateral raise", "triceps extension" -> push
+        in hipDominant, "leg curl", "pull-up", "pulldown", "row", "arm curl", "shrug", "pullover" -> !push
+        else -> null
+    }
 
     fun balance(selected: MutableList<PlannerChoice>, options: Collection<PlannerChoice>,
                 fixed: Collection<DraftItem>, primary: (Long) -> String) {

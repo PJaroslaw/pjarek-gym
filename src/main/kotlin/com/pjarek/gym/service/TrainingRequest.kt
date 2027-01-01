@@ -5,15 +5,15 @@ import tools.jackson.databind.JsonNode
 
 private val quantities = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 private val numberWord = Regex("\\b(${quantities.joinToString("|")})\\b")
-private val negative = Regex("""\b(?:no|without|avoid|exclude|excluding|never|do not use)\s+([^.;\n]+)""")
+private val negative = Regex("""\b(?:no|without|avoid|exclude|excluding|never|(?:do not|don't|must not) (?:use|want|include|add))\s+([^.;\n]+)""")
 private val repeats = Regex("""\b(no (?:repeats?|duplicates?)|(?:never|do not|don't) repeat|unique exercises|different exercises (?:each|every|across))\b""")
 private val withoutGear = Regex("""\b(no equipment|without (?:any )?equipment|equipment free|body ?weight only)\b""")
-private val goalTerms = setOf("core", "cardio", "shoulders", "chest", "legs", "back", "arms")
+private val goalTerms = setOf("core", "cardio", "shoulders", "chest", "legs", "back", "arms", "push", "pull")
 private val goalPhrase = Regex("""\b(progressions?|progress|improvements?|goals?|hypertrophy|endurance|fitness|strength|training|practice|workouts?|focus|sessions?|exercises?)\b""")
 private val inclusion = Regex("""\b(include|including|must|require|add|start|finish|begin|end|with|every|each)\b""")
 private val trailingRequirement = Regex("""\b((?:each|every) (?:day|session|workout)|daily|(?:is |are )?required)\b""")
 
-private fun String.normalized() = lowercase().replace('-', ' ').replace(Regex("\\s+"), " ").trim()
+private fun String.normalized() = lowercase().replace('’', '\'').replace('-', ' ').replace(Regex("\\s+"), " ").trim()
 private fun String.mentions(term: String): Boolean {
     val key = term.normalized().replace(Regex("(?<!s)s$"), "")
     return key.length >= 2 && Regex("\\b${Regex.escape(key)}(?:es|s)?\\b").containsMatchIn(this)
@@ -28,20 +28,60 @@ private fun String.requestedMovements(): List<String> =
         )
     }
 
+private val exerciseList = Regex(
+    """\b(?:i (?:also )?want|i(?:'d| would) like|include|including|add|require|must have)\b\s*:?\s*(?:to (?:include|add|do|have) )?(?:(?:the following )?(?:exercises|lifts):? )?"""
+)
+private val negatedCue = Regex("""\b(?:not|never|don't|avoid|without|don't want|do not want)(?: to)?$""")
+private val goalStart = Regex("""^(?:to )?(?:improve|increase|master|practice|focus on|work on|get better at)\b""")
+private val listSeparator = Regex("""\s*(?:,|&|\band\b)\s*""")
+private val listEnd = Regex("""\b(?:but|without|except|avoid|exclude|instead of|no|not|don't)\b""")
+private val listSuffix = Regex("""\s+(?:(?:in|on|as part of) (?:the |my )?(?:routine|plan|workouts?)|(?:to be )?included|required)$""")
+
+/** Only promote whole catalog names. A fuzzy hit on part of a goal is not a requirement. */
+internal fun String.listedExercises(search: ExerciseSearchService): List<String> {
+    val names = mutableSetOf<String>()
+    for (sentence in split('.', ';', '!', '?', '\n').map { it.normalized() }) {
+        for (cue in exerciseList.findAll(sentence)) {
+            val prefix = sentence.take(cue.range.first).trimEnd()
+            if (negatedCue.containsMatchIn(prefix)) continue
+            val positive = sentence.substring(cue.range.last + 1).split(listEnd, limit = 2).first()
+            if (" or " in positive || goalStart.containsMatchIn(positive)) continue
+            for (part in positive.split(listSeparator)) {
+                val name = part.trim().removePrefix("a ").removePrefix("the ").replace(listSuffix, "")
+                if (name.length in 2..100 && name !in goalTerms && !goalPhrase.containsMatchIn(name)) names.add(name)
+            }
+        }
+    }
+    return names.take(12).mapNotNull { name ->
+        val query = if (movement(name) == "deadlift") "barbell deadlift" else name
+        val exact = movement(query)
+        search.search(query).mapNotNull { it["name"] as? String }
+            .firstOrNull { movement(it) == exact && ',' !in it }?.lowercase()
+    }
+}
+
 private fun String.quantity(unit: String): Int? =
     Regex("\\b(\\d{1,3})\\s+(?:$unit)\\b").find(this)?.groupValues?.get(1)?.toInt()
 
 /** Only model suggestions supported by the request become hard constraints. Reviewed fields remain editable. */
-internal fun JsonNode.toTrainingBrief(request: String): TrainingBrief {
+internal fun JsonNode.toTrainingBrief(request: String, listed: List<String> = emptyList()): TrainingBrief {
     val source = request.normalized()
     val text = numberWord.replace(source) { quantities.indexOf(it.value).toString() }
-    val forbidden = negative.findAll(text).map { it.groupValues[1].substringBefore(" but ").substringBefore(" then ") }.toList()
+    val forbidden = request.split('.', ';', '!', '?', '\n').flatMap { sentence ->
+        negative.findAll(sentence.normalized()).map {
+            val clause = it.groupValues[1].removePrefix("to include ").removePrefix("to add ")
+                .substringBefore(" but ").substringBefore(" then ")
+            exerciseList.findAll(clause).firstOrNull { cue -> cue.range.first > 0 }
+                ?.let { cue -> clause.take(cue.range.first) } ?: clause
+        }
+    }
     val noGear = withoutGear.containsMatchIn(text)
+    val equipmentText = listed.fold(text) { value, name -> value.replace(name.normalized(), "") }
     val equipment = when {
         noGear -> "body only"
         "full gym" in text || "commercial gym" in text -> ""
         else -> string("equipment").terms().filter { term ->
-            (text.mentions(term) || term == "body only" && text.mentions("bodyweight")) &&
+            (equipmentText.mentions(term) || term == "body only" && text.mentions("bodyweight")) &&
                 forbidden.none { it.mentions(term) }
         }.joinToString()
     }
@@ -50,10 +90,15 @@ internal fun JsonNode.toTrainingBrief(request: String): TrainingBrief {
         .filterNot { it in listOf("equipment", "furniture", "repeats", "duplicates") || noGear && it == "bodyweight" }
         .distinctBy { movement(it) }
     val requested = request.requestedMovements()
-    val required = string("include").terms().filter { term ->
-        term !in goalTerms && !goalPhrase.containsMatchIn(term.normalized()) &&
-            requested.any { it.mentions(term) } && forbidden.none { it.mentions(term) }
+    val required = listed.filterNot { name ->
+        forbidden.any { it.mentions(name) } || exclusions.any { name.normalized().mentions(it) }
     }.toMutableList()
+    val suggested = string("include").terms().filter { term ->
+        term !in goalTerms && !goalPhrase.containsMatchIn(term.normalized()) &&
+            required.none { it.normalized().mentions(term) || movement(it) == movement(term) } &&
+            requested.any { it.mentions(term) } && forbidden.none { it.mentions(term) }
+    }
+    required.addAll(suggested)
     if (Regex("""\b(?:include|add|require|with)\s+(?:band |machine )?assisted pull ?ups?\b""").containsMatchIn(text) &&
         forbidden.none { it.mentions("assisted pull-up") }) {
         required.removeAll { movement(it) in setOf("pullup", "assistedpullup") }

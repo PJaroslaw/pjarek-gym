@@ -108,6 +108,29 @@ class PlanningTest {
     }
 
     @Test
+    fun `catalog names complete partial model suggestions without inventing requirements or gear restrictions`() {
+        val search = mock(ExerciseSearchService::class.java)
+        val names = listOf("Barbell Squat", "Dumbbell Bench Press", "Romanian Deadlift", "Barbell Deadlift")
+        `when`(search.search(anyString())).thenReturn(names.map { mapOf("name" to it) })
+        val guess = JsonMapper.builder().build().readTree("""
+            {"name":"Gym","days":3,"minutes":45,"count":0,"include":"bench press, deadlift, squat","equipment":"dumbbell"}
+        """)
+        fun interpret(request: String) = guess.toTrainingBrief(request, request.listedExercises(search))
+
+        val brief = interpret("No jumping, include dumbbell bench press, Romanian deadlift and barbell squats.")
+        assertEquals("dumbbell bench press, romanian deadlift, barbell squat", brief.include)
+        assertEquals("", brief.equipment)
+        assertEquals("jumping", brief.exclude)
+        assertEquals("barbell squat", interpret("I’d like barbell squat and an unknown lift.").include)
+        assertEquals("", interpret("I want to improve my bench press and deadlift.").include)
+        assertEquals("", interpret("I want barbell squats or deadlifts.").include)
+        assertEquals("", interpret("I don't want to include deadlifts.").include)
+        assertEquals("", interpret("Do not include barbell squats.").include)
+        assertEquals("", interpret("Never include deadlifts.").include)
+        assertEquals("deadlift", interpret("I don't want deadlifts.").exclude)
+    }
+
+    @Test
     fun `duration of an opening run is separate from the session budget`() {
         val request = "Start every workout with a 12-minute treadmill run, then two strength exercises and finish with a timed core hold."
         val result = modelGuess.toTrainingBrief(request)

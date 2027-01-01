@@ -40,6 +40,17 @@ class SharedLegDayTest {
     }
 
     @Test
+    fun `weekly lifts follow movement families even with pull first and locked slots`() {
+        val pullDay = SharedLegDay(false, emptyList()) { emptySet() }
+        val pushDay = SharedLegDay(true, emptyList()) { emptySet() }
+        val lifts = listOf("barbell squat", "barbell deadlift", "dumbbell bench press")
+        assertEquals(listOf("barbell deadlift" to 2), pullDay.weeklySlots(lifts, listOf(0, 2, 3), false))
+        assertEquals(listOf("dumbbell bench press" to 0, "barbell squat" to 2),
+            pushDay.weeklySlots(lifts, listOf(0, 2, 3), false))
+        assertEquals(listOf("barbell deadlift" to 0), pullDay.weeklySlots(listOf("barbell deadlift"), listOf(0), true))
+    }
+
+    @Test
     fun `leg only suggestions get upper body priority and avoid the other session's movements`() {
         val other = listOf(DraftItem(0, "Barbell Squat", plan, true), DraftItem(5, "Leg Curl", plan, true))
         val families = suggest(6, other)

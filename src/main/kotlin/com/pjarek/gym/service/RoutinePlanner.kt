@@ -31,13 +31,14 @@ class RoutinePlanner(
             bands, barbell, dumbbell, machine, cable, kettlebells, exercise ball, other.
             For no equipment use body only. Copy only explicit exclusions into exclude.
             For include copy only explicitly required exercise names. Omit goals, muscles and equipment.
+            Treat "I want" followed by named lifts as an explicit list. Preserve equipment in each name.
             Leave both lists empty if none. Do not add unstated restrictions.
             Request: $request
         """.trimIndent(), fields(
             "name" to textField, "days" to number(1, 7), "minutes" to number(5, 180), "count" to number(0, 10),
             "focuses" to sequenceOfItems(textField, 1, 7), "equipment" to textField, "exclude" to textField, "include" to textField
         ))
-        return result.toTrainingBrief(request)
+        return result.toTrainingBrief(request, request.listedExercises(search))
     }
 
     fun generate(owner: UUID, brief: TrainingBrief, previous: TrainingDraft? = null, onlyDay: Int? = null,
@@ -146,7 +147,9 @@ class RoutinePlanner(
         val remaining = needed.filter { term -> fixed.values.none { matchesTerm(term, it.name, it.plan.tracking) } }
         val share = (remaining.size + daysLeft - 1) / daysLeft
         val positions = (0 until capacity).filterNot(fixed::containsKey).take(capacity - fixed.size)
-        remaining.take(share).zip(positions).forEach { (term, position) -> place(position, term) }
+        val slots = choices.shared?.weeklySlots(remaining, positions, daysLeft == 1)
+            ?: remaining.take(share).zip(positions)
+        slots.forEach { (term, position) -> place(position, term) }
         return fixed.toSortedMap()
     }
 

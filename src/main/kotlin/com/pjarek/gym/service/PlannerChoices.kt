@@ -68,10 +68,11 @@ internal class PlannerChoices(
 
     fun reserve(term: String, blocked: Set<String>, seconds: Int? = null): DraftItem {
         val query = if (term == "timed core") "abdominals" else term.take(100)
-        val choice = candidates(query, false, required = true).firstOrNull {
+        val exact = movement(query)
+        val choice = candidates(query, false, required = true).filter {
             it.key !in blocked && matchesTerm(term, it.name, it.tracking) &&
                 (seconds == null || (it.tracking == Tracking.CARDIO && (session.cardio || it.name.contains("running", true))))
-        }
+        }.minByOrNull { if (it.key == exact) 0 else 1 }
         requireNotNull(choice) { "No eligible match for $term. Check allowed equipment and required movements." }
         return choice.defaultItem(seconds)
     }

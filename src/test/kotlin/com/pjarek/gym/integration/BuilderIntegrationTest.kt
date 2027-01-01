@@ -2,6 +2,7 @@ package com.pjarek.gym.integration
 
 import com.pjarek.gym.model.RecordedSet
 import com.pjarek.gym.model.Tracking
+import com.pjarek.gym.model.TrainingBrief
 import com.pjarek.gym.repository.ExerciseRepository
 import com.pjarek.gym.repository.WorkoutRepository
 import com.pjarek.gym.service.PlanningModel
@@ -197,8 +198,7 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         assertEquals(Tracking.TIMED, items.last().plan.tracking)
     }
 
-    @Test
-    fun `flexible visits preserve a weekly treadmill day and the reviewed strength rotation`() {
+    private fun stubFlexiblePlanner() {
         `when`(model.enabled).thenReturn(true)
         `when`(model.ask(anyString(), anyMap())).thenAnswer { invocation ->
             val properties = mapper.readTree(mapper.writeValueAsString(invocation.arguments[1])).path("properties")
@@ -221,6 +221,34 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
                 }
             }
         }
+    }
+
+    @Test
+    fun `explicit lifts survive review and regeneration when the model omits every requirement`() {
+        stubFlexiblePlanner()
+        val request = "$flexibleGymRequest. I want dumbbell Bench press, deadlift, barbell squat."
+        submit("interpret", revision(), "request" to request).andExpect(flash().attributeCount(0))
+        val review = page()
+        val brief = review.modelAndView!!.model["brief"] as TrainingBrief
+        assertEquals("dumbbell bench press, barbell deadlift, barbell squat", brief.include)
+        assertTrue(brief.include in review.response.contentAsString)
+        val owner = UUID.randomUUID()
+        val draft = planner.generate(owner, brief)
+        assertEquals(3600, draft.days.first().items.single().plan.targetSeconds)
+        val push = draft.days[1].items.map { it.name }
+        assertTrue("Dumbbell Bench Press" in push && "Barbell Squat" in push, push.toString())
+        val pull = draft.days[2].items.map { it.name }
+        assertTrue("Barbell Deadlift" in pull, pull.toString())
+        assertTrue(movementFamily(pull.first()) in setOf("pull-up", "pulldown", "row"), pull.toString())
+        val revised = planner.generate(owner, brief, draft, onlyDay = 2)
+        assertTrue(revised.days[2].items.any { it.name == "Barbell Deadlift" })
+        val edited = planner.generate(owner, brief.copy(include = "barbell squat", exclude = "deadlift"))
+        assertTrue(edited.days.flatMap { it.items }.none { "deadlift" in it.name.lowercase() })
+    }
+
+    @Test
+    fun `flexible visits preserve a weekly treadmill day and the reviewed strength rotation`() {
+        stubFlexiblePlanner()
         submit("interpret", revision(), "request" to flexibleGymRequest).andExpect(flash().attributeCount(0))
         val html = page().response.contentAsString
         assertTrue("Push + Legs" in html && "Pull + Legs" in html && "treadmill" in html)
