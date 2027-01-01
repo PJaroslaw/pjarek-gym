@@ -35,6 +35,21 @@ class TrainingScheduleTest {
     }
 
     @Test
+    fun `rest durations are not validated as sessions or used to replace the workout window`() {
+        val request = "Three days a week, 45-minute sessions with 1–2 minutes rest between sets"
+        val brief = guess.toTrainingBrief(request)
+        assertEquals(3, brief.days)
+        assertTrue(brief.sessions.all { it.minutes == 45 && it.minimum == 0 })
+        for (rest in listOf("Rest for 1-2 min", "Breaks of 5–8 minutes", "1 to 2 minutes of rest",
+            "1–2 minutes between sets", "Rest intervals: 1–3 min", "5-minute breaks")) {
+            val session = guess.toTrainingBrief("$rest. Sessions 60–90 minutes. $rest.").session(0)
+            assertEquals(60..90, session.minimum..session.minutes, rest)
+        }
+        assertEquals(75, guess.toTrainingBrief("Rest 5 minutes between sets. Train for 75 minutes.").minutes)
+        assertThrows(IllegalArgumentException::class.java) { guess.toTrainingBrief("Sessions 1–2 minutes.") }
+    }
+
+    @Test
     fun `handle compact decimal units and ranges in either order`() {
         for (range in listOf("1h to 90min", "60–90 minutes", "1 - 1.5 hours")) {
             val brief = guess.toTrainingBrief("Three days per week. Sessions $range. One cardio day with 45 minutes treadmill.")

@@ -47,7 +47,7 @@ internal fun TrainingBrief.allows(row: Map<String, Any?>, tracking: Tracking): B
     if (allowed == listOf("body only") && needsProp.containsMatchIn(name)) return false
     if (allowed.isNotEmpty() && gear !in allowed) return false
     if (allowed == listOf("body only") && (tracking !in listOf(Tracking.BODYWEIGHT, Tracking.TIMED, Tracking.CARDIO) ||
-            Regex("pull.?up|chin.?up|bench|chair|bar |suspend|box |hanging|dumbbell|towel|elevated|dip\\b|ball", RegexOption.IGNORE_CASE).containsMatchIn(name))) return false
+            Regex("pull.?up|chin.?up|bench|chair|bar |suspend|box |dip\\b|ball", RegexOption.IGNORE_CASE).containsMatchIn(name))) return false
     return exclude.terms().none {
         it == gear || (it == "bodyweight" && gear == "body only") ||
             (it in setOf("jump", "jumping") && row["category"] == "plyometrics") || matchesTerm(it, name, tracking)

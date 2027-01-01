@@ -13,13 +13,21 @@ private val visits = Regex("""\b(\d)(?:\s*(?:[-–—]|to|or)\s*(\d))?\s*(?:days
 private val visitRange = Regex("""\b(\d)\s*(?:[-–—]|to|or)\s*(\d)\s*(?:days|visits|sessions)\b""")
 private val dedicated = Regex("""\b(?:1|a|dedicated|separate) (?:day|session) (?:\w+ ){0,7}(?:cardio|treadmill)\b|\b(?:dedicated|separate|1) (?:cardio|treadmill)\b|\bcardio (?:only |focused )?(?:day|session)\b""")
 private val activity = Regex("""\b(treadmill|cycling|stationary bike|elliptical)\b""")
+private val restBefore = Regex(
+    """\b(?:(?:rest(?:ing|s)?|breaks?|recovery)(?: (?:periods?|intervals?))?|between (?:sets|exercises|rounds))\s*:?\s*(?:(?:of|for|up to|about)\s+)?$"""
+)
+private val restAfter = Regex(
+    """^\s*(?:of\s+)?(?:rest(?:ing|s)?|breaks?|recovery|between (?:sets|exercises|rounds))\b"""
+)
 
 private fun minutes(value: String, unit: String): Int =
     (value.toDouble() * if (unit.startsWith("h")) 60 else 1).roundToInt()
 
-private fun MatchResult.interval(): IntRange? {
+private fun MatchResult.sessionInterval(source: String): IntRange? {
     val (a, first, _, b, last) = destructured
     if (first.isBlank() && last.isBlank()) return null
+    if (restBefore.containsMatchIn(source.take(range.first)) ||
+        restAfter.containsMatchIn(source.substring(range.last + 1))) return null
     val start = minutes(a, first.ifBlank { last })
     val end = if (b.isBlank()) start else minutes(b, last.ifBlank { first })
     if (start < 5 && b.isBlank()) return null
@@ -41,7 +49,7 @@ internal fun trainingSchedule(source: String, defaultDays: Int, defaultMinutes: 
     var cardioTime: Int? = null
     var window: IntRange? = null
     for (time in duration.findAll(source)) {
-        val range = time.interval() ?: continue
+        val range = time.sessionInterval(source) ?: continue
         val nearMachine = machine != null && (time.range.first - machine.range.last in 1..7 ||
             machine.range.first - time.range.last in 1..7)
         when {

@@ -59,6 +59,38 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
     }
 
     @Test
+    fun `refinements keep separate limits and preserve recent context across regeneration`() {
+        val id = jdbc.queryForObject("SELECT id FROM exercise WHERE name='Plank'", Long::class.java)!!
+        `when`(model.enabled).thenReturn(true)
+        val prompts = mutableListOf<String>()
+        val outline = mapper.readTree("""{"days":[{"name":"Core","terms":["plank"]}]}""")
+        val plan = mapper.readTree("""{"items":[{"id":$id,"sets":2,"rest":30,"target":30}]}""")
+        `when`(model.ask(anyString(), anyMap())).thenAnswer {
+            prompts.add(it.getArgument<String>(0))
+            if (prompts.size % 2 == 1) outline else plan
+        }
+        val goal = "Train core".padEnd(1500, 'a')
+        fun generate(change: String, request: String = goal) =
+            submit("generate", revision(), "request" to request, "name" to "Home", "days" to "1",
+                "minutes0" to "20", "kind0" to "training", "minVisits" to "1", "maxVisits" to "1",
+                "count" to "1", "change" to change)
+        val changes = listOf("First", "Second", "Third").map { it.padEnd(500, 'b') }
+        for (change in changes) {
+            generate(change).andExpect(flash().attributeCount(0))
+            assertTrue(page().response.contentAsString.contains("$goal</textarea>"))
+            assertTrue(prompts.last().contains("Latest change: $change"))
+        }
+        val before = revision()
+        generate("x".repeat(501)).andExpect(flash().attributeExists("errorMessage"))
+        assertEquals(before, revision())
+        submit("day", revision(), "day" to "0").andExpect(flash().attributeCount(0))
+        assertFalse(prompts.last().contains(changes[0]))
+        assertTrue(prompts.last().contains(changes[1]) && prompts.last().contains(changes[2]))
+        generate("", "New goal").andExpect(flash().attributeCount(0))
+        assertTrue(changes.none { it in prompts.last() })
+    }
+
+    @Test
     fun `review edit lock regenerate and save one owned routine only once`() {
         val id = jdbc.queryForObject("SELECT id FROM exercise WHERE name='Plank'", Long::class.java)!!
         val owner = jdbc.queryForObject("SELECT id FROM app_user WHERE username='exercise-search-test'", UUID::class.java)!!
