@@ -5,10 +5,15 @@ import java.net.http.HttpClient
 import java.net.http.HttpConnectTimeoutException
 import java.net.http.HttpTimeoutException
 import java.time.Duration
+import java.time.Instant
 import java.util.Base64
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeoutException
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.core.task.TaskExecutor
+import org.springframework.core.task.VirtualThreadTaskExecutor
 import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
@@ -43,8 +48,13 @@ class PlanningModel(
     @Value("\${app.ai.key:}") private val key: String = "",
     @Value("\${app.ai.vision:}") private val vision: String = "",
     @Value("\${app.ai.timeout-seconds:240}") private val timeoutSeconds: Long = 240,
-    @Value("\${app.ai.keep-alive-minutes:30}") private val keepAliveMinutes: Int = 30
+    @Value("\${app.ai.keep-alive-minutes:30}") private val keepAliveMinutes: Int = 30,
+    @Value("\${app.ai.warm-up:true}") private val warmUpEnabled: Boolean = true,
+    @Qualifier("applicationTaskExecutor") private val executor: TaskExecutor = VirtualThreadTaskExecutor()
 ) {
+    private val contextOptions = mapOf("num_ctx" to 4096)
+    private var warming = false
+    private var nextWarmUp = Instant.MIN
     private val logger = LoggerFactory.getLogger(PlanningModel::class.java)
 
     init {
@@ -62,6 +72,39 @@ class PlanningModel(
         )
         if (key.isNotBlank()) builder.defaultHeader("Authorization", "Bearer $key")
         builder.build()
+    }
+
+    @Synchronized
+    fun warmUp() {
+        if (!enabled || !warmUpEnabled || provider != "ollama" || keepAliveMinutes == 0) return
+        if (warming || Instant.now().isBefore(nextWarmUp)) return
+        warming = true
+        try {
+            executor.execute(::preload)
+        } catch (_: RejectedExecutionException) {
+            finishWarmUp()
+            logger.debug("Ollama routine model warm-up could not be scheduled")
+        }
+    }
+
+    private fun preload() {
+        try {
+            // Ollama loads the model without generating tokens when there are no messages.
+            val payload = mapOf("model" to model, "stream" to false,
+                "keep_alive" to "${keepAliveMinutes}m", "options" to contextOptions)
+            client.post().uri("/api/chat").body(payload).retrieve().toBodilessEntity()
+            logger.debug("Ollama routine model warm-up completed")
+        } catch (error: RuntimeException) {
+            logger.debug("Ollama routine model warm-up failed ({})", error.javaClass.simpleName)
+        } finally {
+            finishWarmUp()
+        }
+    }
+
+    @Synchronized
+    private fun finishWarmUp() {
+        warming = false
+        nextWarmUp = Instant.now().plusSeconds(30)
     }
 
     fun ask(prompt: String, schema: Schema) = complete(prompt, schema, null)
@@ -93,7 +136,7 @@ class PlanningModel(
         if (ollama) {
             payload["keep_alive"] = "${keepAliveMinutes}m"
             payload["format"] = schema
-            payload["options"] = mapOf("temperature" to 0.4, "num_ctx" to 4096, "num_predict" to 1800)
+            payload["options"] = contextOptions + mapOf("temperature" to 0.4, "num_predict" to 1800)
         } else {
             payload["response_format"] = mapOf("type" to "json_schema",
                 "json_schema" to mapOf("name" to "routine", "strict" to true, "schema" to schema))

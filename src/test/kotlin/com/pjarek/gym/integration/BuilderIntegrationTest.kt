@@ -66,6 +66,23 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
     @Test
     fun `disabled builder rejects direct requests`() {
         mockMvc.perform(get(url).with(athlete)).andExpect(status().isNotFound)
+        verify(model, never()).warmUp()
+    }
+
+    @Test
+    fun `only the signed in empty builder starts preloading`() {
+        `when`(model.enabled).thenReturn(true)
+        mockMvc.perform(get(url)).andExpect(status().is3xxRedirection)
+        mockMvc.perform(get("/routines").with(athlete)).andExpect(status().isOk)
+        verify(model, never()).warmUp()
+        val version = revision()
+        verify(model).warmUp()
+        verify(model, never()).ask(anyString(), anyMap())
+        `when`(model.ask(anyString(), anyMap())).thenReturn(
+            mapper.readTree("""{"name":"Home","days":1,"minutes":20,"count":1}"""))
+        submit("interpret", version, "request" to "Train core").andExpect(flash().attributeCount(0))
+        assertTrue(page().response.contentAsString.contains("Review preferences"))
+        verify(model).warmUp()
     }
 
     @Test
@@ -201,6 +218,7 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         val fly = jdbc.queryForObject("SELECT id FROM exercise WHERE name='Flat Bench Cable Flyes'", Long::class.java)!!
         submit("match", version, "exerciseId" to press, "exerciseId" to fly.toString()).andExpect(flash().attributeCount(0))
         val preview = page().response.contentAsString
+        verify(model).warmUp()
         val rows = preview.split("class=\"routine-item-row\"").drop(1)
         assertEquals(3, rows.size)
         rows.forEach { row ->

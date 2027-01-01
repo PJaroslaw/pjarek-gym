@@ -19,6 +19,8 @@ class RoutinePlanner(
 ) {
     val enabled get() = model.enabled
 
+    fun warmUp() = model.warmUp()
+
     fun interpret(request: String): TrainingBrief {
         require(request.isNotBlank() && request.length <= 1500) { "Describe your training in up to 1500 characters." }
         val result = model.ask("""
