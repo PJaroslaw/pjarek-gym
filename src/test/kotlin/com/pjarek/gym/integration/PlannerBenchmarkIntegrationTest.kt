@@ -51,7 +51,11 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
     @Order(5)
     fun split() = benchmark(flexibleGymRequest)
 
-    private fun benchmark(request: String) {
+    @Test
+    @Order(6)
+    fun combined() = benchmark(flexibleGymRequest, combined = true)
+
+    private fun benchmark(request: String, combined: Boolean = false) {
         val start = System.nanoTime()
         fun elapsed() = (System.nanoTime() - start) / 1_000_000
         println("PLANNER request $request")
@@ -61,8 +65,11 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
                 assertEquals(2..3, review.minVisits..review.maxVisits)
                 val (cardio, push, pull) = review.sessions
                 assertTrue(cardio.cardio && cardio.minutes == 60 && cardio.required == "treadmill")
-                val rotation = listOf(cardio, push.copy(focus = "Push"), pull.copy(focus = "Pull"), pull.copy(focus = "Legs"))
-                review.copy(days = rotation.size, sessions = rotation)
+                assertEquals(listOf("Cardio", "Push + Legs", "Pull + Legs"), review.sessions.map { it.focus })
+                if (combined) review else {
+                    val rotation = listOf(cardio, push.copy(focus = "Push"), pull.copy(focus = "Pull"), pull.copy(focus = "Legs"))
+                    review.copy(days = rotation.size, sessions = rotation)
+                }
             } else planner.interpret("Three days per week. $request")
             println("PLANNER brief ${elapsed()}ms days=${brief.days} count=${brief.count} minutes=${brief.minutes} " +
                 "equipment=[${brief.equipment}] include=[${brief.include}] exclude=[${brief.exclude}] unique=${brief.unique}")
@@ -82,7 +89,10 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
                 val sets = day.items.sumOf { it.plan.sets }
                 println("PLANNER ${day.name} ~${day.minutes}min sets=$sets | $items")
             }
-            verify(request, draft)
+            if (combined) assertCombinedBalance(draft) { id ->
+                jdbc.queryForObject("SELECT primary_muscles FROM exercise WHERE id=?", String::class.java, id)!!
+            }
+            verify(request, draft, combined)
             verifyQuality(request, draft)
             println("PLANNER PASS ${elapsed()}ms")
         } catch (error: Throwable) {
@@ -111,7 +121,7 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
                     "Unexpected specialist exercise in ${day.name}")
                 for (item in day.items.filterNot { it.plan.tracking.timed }) {
                     assertTrue(item.plan.minReps!! < item.plan.maxReps!!, "Missing rep range for ${item.name}")
-                    assertTrue(item.plan.maxReps!! in 3..20 && item.plan.rest in 30..180 && item.plan.sets in 1..5,
+                    assertTrue(item.plan.maxReps in 3..20 && item.plan.rest in 30..180 && item.plan.sets in 1..5,
                         "Unexpected prescription for ${item.name}: ${item.plan}")
                 }
                 when {
@@ -152,9 +162,9 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
         assertAll("Routine quality", checks)
     }
 
-    private fun verify(request: String, draft: TrainingDraft) {
+    private fun verify(request: String, draft: TrainingDraft, combined: Boolean) {
         if (request == flexibleGymRequest) {
-            assertEquals(4, draft.days.size)
+            assertEquals(if (combined) 3 else 4, draft.days.size)
             assertEquals(3600, draft.days.first().items.single().plan.targetSeconds)
             for (day in draft.days.drop(1)) {
                 assertTrue(day.minutes in 60L..90L && day.items.size in 5..6)
@@ -192,6 +202,30 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
                 assertTrue(day.items.subList(1, 4).none { it.plan.tracking.timed })
                 assertTrue(day.items.none { Regex("barbell|deadlift", RegexOption.IGNORE_CASE).containsMatchIn(it.name) })
             }
+        }
+    }
+}
+
+internal fun assertCombinedBalance(draft: TrainingDraft, primary: (Long) -> String) {
+    assertEquals(3, draft.days.size)
+    val seen = mutableSetOf<String>()
+    for ((index, day) in draft.days.drop(1).withIndex()) {
+        val legs = day.items.filter { item ->
+            primary(item.id).split(", ").any { it in setOf("quadriceps", "hamstrings", "glutes", "calves") }
+        }
+        val families = day.items.map { movementFamily(it.name) }
+        val lowerSets = legs.sumOf { it.plan.sets }
+        val total = day.items.sumOf { it.plan.sets }
+        assertEquals(2, legs.size, "${day.name} has uneven leg work: $families")
+        assertTrue(lowerSets * 5 <= total * 2, "${day.name} has $lowerSets of $total sets for legs")
+        assertTrue(families.all(seen::add), "Repeated movement family in ${day.name}: $families")
+        if (index == 0) {
+            assertTrue(families.first() in setOf("chest press", "shoulder press", "push-up"), families.toString())
+            assertTrue(families.any { it in setOf("squat", "leg press", "lunge", "step-up") }, families.toString())
+        } else {
+            assertTrue(families.first() in setOf("pull-up", "pulldown", "row"), families.toString())
+            assertTrue("row" in families && families.any { it in setOf("pull-up", "pulldown") }, families.toString())
+            assertTrue(families.any { it in setOf("deadlift", "hip extension") }, families.toString())
         }
     }
 }

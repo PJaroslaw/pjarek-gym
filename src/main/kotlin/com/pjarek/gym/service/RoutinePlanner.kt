@@ -74,9 +74,10 @@ class RoutinePlanner(
         val training = indices.filterNot { brief.session(it).cardio }
         val split = if (training.isEmpty()) emptyList() else outline(context, brief, previous, training)
         val pattern = DayPattern.reviewed(brief)
-        val planned = previous?.days.orEmpty().flatMapIndexed { index, day ->
-            day.items.filter { it.locked || index !in indices }
-        }.toMutableList()
+        val known = MutableList(brief.days) { index ->
+            previous?.days?.getOrNull(index)?.items.orEmpty().filter { it.locked || index !in indices }
+        }
+        val paired = brief.sharedLegDays()
         val assigned = brief.sessions.flatMap { it.required.terms() }.toSet()
         var lastDay = emptyList<DraftItem>()
         val days = (0 until brief.days).map { index ->
@@ -84,7 +85,14 @@ class RoutinePlanner(
             if (index !in indices) return@map requireNotNull(old)
             val spec = brief.session(index)
             val daily = brief.copy(minutes = spec.minutes)
-            val choices = PlannerChoices(search, daily, preferences, recent, change, spec)
+            val planned = known.flatten()
+            val shared = if (index in paired) {
+                val other = paired.single { it != index }
+                SharedLegDay("push" in spec.movementLabels(), known[other]) {
+                    exercises.find(it)["primary_muscles"].toString().terms().toSet()
+                }
+            } else null
+            val choices = PlannerChoices(search, daily, preferences, recent, change, spec, shared)
             choices.remember(planned, if (onlyDay == null) lastDay else previous?.days?.getOrNull(index - 1)?.items.orEmpty())
             val blocked = if (brief.unique) planned.map { movement(it.name) }.toSet() else emptySet()
             val day = if (spec.cardio) {
@@ -101,7 +109,7 @@ class RoutinePlanner(
                 buildDay(daily, context, index, split[position], old, choices, blocked, fixed, change)
             }
             lastDay = day.items
-            planned.addAll(day.items)
+            known[index] = day.items
             day
         }
         return TrainingDraft(brief, days).also(rules::validate)
@@ -231,18 +239,22 @@ class RoutinePlanner(
                 }.toMutableList()
                 require(items.distinctBy { it.id }.size == items.size) { "Choose distinct exercise IDs." }
                 choices.balance(items, options, fixed.values, ::primary)
+                val legs = if (choices.shared == null) emptySet() else (items + fixed.values).filter {
+                    legWork(movementFamily(it.name), options[it.id]?.primary ?: primary(it.id).terms().toSet())
+                }.map { it.id }.toSet()
                 val lifts = compounds + items.filter { options.getValue(it.id).compound }.map { it.id }
                 if (items.none { it.plan.tracking.timed }) {
                     items.sortWith(compareByDescending<DraftItem> { options.getValue(it.id).priority == Relevance.PRACTICE }
                         .thenByDescending { options.getValue(it.id).mainLift }
                         .thenByDescending { it.id in lifts }
+                        .thenBy { it.id in legs }
                         .thenByDescending { options.getValue(it.id).priority }
                         .thenByDescending { options.getValue(it.id).family.endsWith(" press") })
                 }
                 fixed.forEach { (slot, item) -> items.add(slot.coerceAtMost(items.size), item) }
                 return DraftDay(name, items)
                     .withTrainingTitle(spec) { options[it]?.primary ?: primary(it).terms().toSet() }
-                    .useBudget(brief, change, spec.minimum, lifts)
+                    .useBudget(brief, change, spec.minimum, lifts, legs)
                     .also { rules.day(brief, it, spec) }
             } catch (error: IllegalArgumentException) {
                 if (attempt == 1) throw error

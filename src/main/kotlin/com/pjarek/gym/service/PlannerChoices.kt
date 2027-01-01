@@ -34,7 +34,8 @@ internal class PlannerChoices(
     private val preferences: Map<Long, Tracking>,
     private val recent: Set<Long>,
     change: String,
-    private val session: SessionSpec = SessionSpec("", brief.minutes)
+    private val session: SessionSpec = SessionSpec("", brief.minutes),
+    val shared: SharedLegDay? = null
 ) {
     private val cache = mutableMapOf<String, List<Map<String, Any?>>>()
     private val pattern = DayPattern.reviewed(brief)
@@ -106,6 +107,10 @@ internal class PlannerChoices(
         val support = standard.filterNot { "abdominals" in it.primary }
         val classic = relevant.filter { it in standard || it.family in basicFamilies }
         val menu = when {
+            shared != null && diverse.size >= minimum -> {
+                val (legs, upper) = basics.partition { legWork(it.family, it.primary) }
+                if (legs.size >= 2 && upper.size >= 4 && basics.size >= minimum) basics else diverse
+            }
             focus.pullUps && support.size >= minimum && ("pull-up" in used ||
                 support.any { it.priority == Relevance.PRACTICE }) -> support
             focus.movementSplit && preferred.size >= maxOf(automaticCount(session.minutes).last - fixed.size, minimum) -> preferred
@@ -137,7 +142,9 @@ internal class PlannerChoices(
             if (selected[slot].priority >= candidate.priority) break
             selected[slot] = candidate
         }
-        if (fullBody && selected.size >= 3) {
+        if (shared != null) {
+            shared.balance(selected, options.values, fixed, fixedMuscles)
+        } else if (fullBody && selected.size >= 3) {
             balanceFullBody(selected, options.values)
         } else if (focus.pullUps) {
             val reserved = fixed.map { fixedMuscles(it.id).terms().toSet() }

@@ -65,7 +65,7 @@ private val pullUp = Regex("""\bpull ?ups?\b""")
 private val muscleNames = listOf("chest", "shoulders", "biceps", "triceps", "quadriceps", "hamstrings", "glutes", "lats", "abdominals", "forearms", "traps")
     .associateWith { Regex("""\b${it.removeSuffix("s")}s?\b""") }
 
-private val movementGroups = mapOf(
+internal val movementGroups = mapOf(
     "push" to listOf("chest", "shoulders", "triceps"),
     "pull" to listOf("lats", "middle back", "biceps", "traps"),
     "legs" to listOf("quadriceps", "hamstrings", "glutes", "calves")
@@ -97,7 +97,7 @@ private val conventional = (staples.values.flatten() + listOf(
 internal class TrainingFocus(brief: TrainingBrief, change: String, session: SessionSpec = SessionSpec("", brief.minutes)) {
     private val original = brief.request.lowercase().replace('-', ' ')
     private val update = change.lowercase().replace('-', ' ')
-    private val groups = session.focus.lowercase().split(Regex("""\W+""")).filter { it in movementGroups }
+    private val groups = session.movementLabels()
     val movementSplit = session.kind == "strength" && groups.isNotEmpty()
     private val goal = when {
         movementSplit -> session.focus.lowercase()

@@ -28,7 +28,7 @@ private fun ExercisePlan.withRange(compound: Boolean, limits: PrescriptionLimits
 }
 
 internal fun DraftDay.useBudget(brief: TrainingBrief, change: String, minimum: Int = 0,
-                                compounds: Set<Long> = emptySet()): DraftDay {
+                                compounds: Set<Long> = emptySet(), sharedLegs: Set<Long> = emptySet()): DraftDay {
     val request = "${brief.request} $change".lowercase().replace('-', ' ')
     val limits = PrescriptionLimits(brief.request, change)
     val explicit = explicitVolume.containsMatchIn(request)
@@ -70,7 +70,7 @@ internal fun DraftDay.useBudget(brief: TrainingBrief, change: String, minimum: I
     }
 
     // Short sessions give up accessory sets before compound sets. Keep timed work intact.
-    val priority = working.sortedByDescending { compound(it) }
+    val priority = working.sortedWith(compareByDescending<Int> { compound(it) }.thenBy { items[it].id in sharedLegs })
     for (i in priority.reversed()) {
         if (day.seconds <= limit) break
         update(i, adjusted[i].plan.copy(rest = rest(i).first))
@@ -91,7 +91,7 @@ internal fun DraftDay.useBudget(brief: TrainingBrief, change: String, minimum: I
             update(i, plan.copy(rest = rest(i).last))
             if (day.seconds > limit) update(i, plan)
         }
-        for (i in priority) {
+        for (i in priority.sortedBy { items[it].id in sharedLegs }) {
             val sets = lockedSets + working.sumOf { adjusted[it].plan.sets }
             if (sets >= 20 || (day.seconds >= target && (sets >= 16 || beginner))) break
             val plan = adjusted[i].plan

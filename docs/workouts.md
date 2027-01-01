@@ -74,6 +74,8 @@ When enabled, open **Routines → Create with AI**. Describe your goals, experie
 
 **Training split** separates weekly visits from the sessions in your routine. For example, ask for 2–3 visits a week, one hour on the treadmill and 1–1.5 hour push, pull and leg workouts. The builder proposes a 60-minute cardio session, Push + Legs and Pull + Legs. Select **Separate push, pull and legs** to use three strength sessions instead. With two weekly visits, do cardio and the next strength session. With three, do cardio and the next two strength sessions. Continue where you left off the following week.
 
+With **Push + Legs** and **Pull + Legs**, expect about two leg exercises in each five- or six-exercise workout. Push usually includes a squat or leg press. Pull usually includes a hip hinge or hip thrust. The builder considers the other session’s leg sets when regenerating a day. Locks, required exercises and equipment limits can change the mix.
+
 Select **Edit** on a session to change the focus, duration and required movements. **Mixed** allows different exercise types. **Strength** uses rep-based strength exercises. **Cardio** plans one activity for the exact number of minutes entered. A minimum is optional for mixed and strength sessions. The generator checks estimated duration against both bounds. A narrow window, restrictive equipment or too few exercises may prevent a match. Widen the range or use an automatic count to try again.
 
 Add or remove sessions before generating. Unlock all movements to change the number of sessions after generation. The review supports up to seven sessions. Saving creates ordinary routine days with the reviewed exercises and targets. Visit ranges guide the preview only. Choose the day to start on each visit yourself.

@@ -212,7 +212,9 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
                 else -> {
                     val items = properties.path("items")
                     val ids = items.path("items").path("properties").path("id").path("enum").toList()
-                    val response = ids.take(items.path("minItems").asInt()).map {
+                    val legMuscles = setOf("quadriceps", "hamstrings", "glutes", "calves")
+                    val biased = ids.sortedByDescending { catalog.find(it.asLong())["primary_muscles"] in legMuscles }
+                    val response = biased.take(items.path("minItems").asInt()).map {
                         mapOf("id" to it.asLong(), "sets" to 3, "target" to 10, "rest" to 60)
                     }
                     mapper.readTree(mapper.writeValueAsString(mapOf("items" to response)))
@@ -226,6 +228,12 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         val owner = UUID.randomUUID()
         val brief = planner.interpret(flexibleGymRequest)
         val draft = planner.generate(owner, brief)
+        assertCombinedBalance(draft) { catalog.find(it)["primary_muscles"].toString() }
+        val six = planner.generate(owner, brief.copy(count = 6))
+        assertCombinedBalance(six) { catalog.find(it)["primary_muscles"].toString() }
+        val revised = planner.generate(owner, six.brief, six, onlyDay = 1)
+        assertEquals(six.days[2], revised.days[2])
+        assertCombinedBalance(revised) { catalog.find(it)["primary_muscles"].toString() }
         val treadmill = draft.days.first().items.single()
         assertTrue(treadmill.name.contains("treadmill", true))
         assertEquals(3600, treadmill.plan.targetSeconds)
