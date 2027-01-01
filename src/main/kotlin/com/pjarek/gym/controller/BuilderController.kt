@@ -5,6 +5,7 @@ import com.pjarek.gym.model.TrainingBrief
 import com.pjarek.gym.model.TrainingDraft
 import com.pjarek.gym.service.BuilderSession
 import com.pjarek.gym.service.DraftEditor
+import com.pjarek.gym.service.DraftSnapshot
 import com.pjarek.gym.service.PlanInput
 import com.pjarek.gym.service.PlanningFailure
 import com.pjarek.gym.service.RoutineImport
@@ -45,6 +46,7 @@ class BuilderController(
         model.addAttribute("provider", importer.provider)
         model.addAttribute("images", importer.supportsImages)
         model.addAttribute("revision", state.revision)
+        model.addAttribute("pendingImport", state.pendingImport)
         val review = model.getAttribute("review") as? TrainingBrief ?: draft?.brief
         model.addAttribute("brief", review)
         model.addAttribute("sessions", review?.let { brief ->
@@ -63,16 +65,25 @@ class BuilderController(
     @PostMapping("/routines/builder")
     fun change(@AuthenticationPrincipal user: UserDetails, @RequestParam revision: UUID, @RequestParam action: String,
                @RequestParam params: Map<String, String>, @ModelAttribute fields: PlanInput, errors: BindingResult,
+               @RequestParam(name = "exerciseId", required = false) selections: List<String>?,
                @RequestParam(required = false) source: MultipartFile?, redirect: RedirectAttributes): String {
         val owner = owner(user)
         var pending: TrainingBrief? = null
         var next = "redirect:/routines/builder"
         try {
             require(!errors.hasErrors()) { "Check the plan fields." }
-            session.update(owner, revision) { draft ->
-                when (action) {
+            session.update(owner, revision) { state ->
+                val draft = state.draft
+                val review = state.pendingImport
+                require(review == null || action in setOf("match", "reset")) { "Review the imported exercises first." }
+                val updated = when (action) {
                     "interpret" -> TrainingDraft(planner.interpret(params["request"].orEmpty().trim()), emptyList())
-                    "import" -> importer.read(owner, requireNotNull(source) { "Choose a routine document." })
+                    "import" -> {
+                        val parsed = importer.read(requireNotNull(source) { "Choose a routine document." })
+                        if (parsed.choices.isNotEmpty()) return@update DraftSnapshot(owner, pendingImport = parsed)
+                        importer.preview(owner, parsed)
+                    }
+                    "match" -> importer.preview(owner, requireNotNull(review) { "Import a routine first." }, selections.orEmpty())
                     "reset" -> null
                     "generate" -> {
                         val brief = params.brief(draft?.brief)
@@ -91,6 +102,7 @@ class BuilderController(
                     }
                     else -> throw IllegalArgumentException("Unknown builder action.")
                 }
+                DraftSnapshot(owner, updated)
             }
         } catch (error: IllegalArgumentException) {
             pending?.let { redirect.addFlashAttribute("review", it) }

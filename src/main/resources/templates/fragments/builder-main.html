@@ -1,6 +1,6 @@
 <main xmlns:th="http://www.thymeleaf.org" class="builder">
   <a class="back-link" href="/routines">← All routines</a>
-  <div class="page-title">
+  <div class="page-title" th:if="${pendingImport == null}">
     <div>
       <span class="eyebrow">ROUTINE BUILDER</span>
       <h1 th:text="${#lists.isEmpty(days) ? 'Create with AI' : brief.name}"></h1>
@@ -9,8 +9,27 @@
       ></p>
     </div>
   </div>
+  <section th:if="${pendingImport != null}">
+    <span class="eyebrow">ROUTINE IMPORT</span>
+    <h1>Check exercise matches</h1>
+    <p th:text="${pendingImport.routine.name}"></p>
+    <form method="post" class="panel builder-fields" th:action="@{/routines/builder}">
+      <input type="hidden" name="revision" th:value="${revision}" />
+      <p>
+        These names differ from the library. Check each suggestion or search for a replacement. Your sets and targets
+        carry over to the preview.
+      </p>
+      <div th:each="choice,i : ${pendingImport.choices}">
+        <label th:for="|match-${i.index}|" th:text="${choice.original}"></label>
+        <div
+          th:replace="~{fragments/exercise-picker :: picker(${'match-' + i.index}, ${choice.id}, ${choice.suggestion})}"
+        ></div>
+      </div>
+      <button class="button primary" name="action" value="match">Preview routine</button>
+    </form>
+  </section>
   <form
-    th:if="${brief == null}"
+    th:if="${brief == null and pendingImport == null}"
     class="panel builder-fields"
     method="post"
     th:action="@{/routines/builder}"
@@ -34,7 +53,7 @@
     </small>
     <button name="action" value="interpret" class="button primary">Review preferences →</button>
   </form>
-  <details class="panel" th:if="${brief == null}">
+  <details class="panel" th:if="${brief == null and pendingImport == null}">
     <summary th:text="${images ? 'Import a PDF or screenshot' : 'Import a text PDF'}"></summary>
     <form
       method="post"
@@ -54,7 +73,7 @@
         />
       </label>
       <small>
-        Extracted text or the screenshot will be sent to
+        Supported exercise tables are read locally. Other PDF text or screenshots will be sent to
         <strong th:text="${provider}"></strong>
         . Remove personal details first. Review all matches and targets before saving.
       </small>
@@ -276,7 +295,7 @@
     <button class="button primary" name="action" value="save">Save routine</button>
   </form>
   <form
-    th:if="${brief != null}"
+    th:if="${brief != null or pendingImport != null}"
     method="post"
     th:action="@{/routines/builder}"
     onsubmit="return confirm('Discard this unsaved draft?');"

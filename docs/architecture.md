@@ -60,6 +60,8 @@ For automatic strength counts, the planner requests 5–6 exercises for a maximu
 
 `BuilderController` keeps a single immutable draft in the owner’s HTTP session. Each change checks the revision to reject stale submissions. Model calls run outside database transactions. Explicit save revalidates the draft against the active catalog and writes all days and their ordered plans in one transaction through `RoutineRepository`.
 
-`PlanningModel` adapts the same structured output contract to Ollama or an OpenAI-compatible endpoint. `RoutineImport` extracts PDF text locally or sends a re-encoded PNG to the configured vision model. It resolves transcribed names with `ExerciseSearchService` and checks plans through the normal draft rules. Imports do not add exercises to the catalog.
+`PlanningModel` adapts the same structured output contract to Ollama or an OpenAI-compatible endpoint. `RoutineImport` uses PDFBox cell separators to read complete tables of numbered days, exercise names, sets and rep ranges. Other PDFs use the text model for transcription. Screenshots use the vision model with re-encoded PNGs.
+
+The importer uses `ExerciseSearchService` to check names. Only a unique normalized match goes straight to preview. Other names share a review screen with editable suggestions. The owner’s revision-checked session holds the parsed targets and matches while the user selects active exercises. The importer applies tracking preferences and checks the resulting plan through the normal draft rules. Imports do not add exercises to the catalog.
 
 With history personalization enabled, `ExerciseRepository.recentMovements` ranks completed exercises by distinct workout count and recency for the authenticated owner. Matching candidates get priority within fuzzy results and a familiarity flag in the day prompt. Eligibility rules still apply.

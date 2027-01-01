@@ -5,6 +5,7 @@ import com.pjarek.gym.model.Tracking
 import com.pjarek.gym.model.TrainingBrief
 import com.pjarek.gym.repository.ExerciseRepository
 import com.pjarek.gym.repository.WorkoutRepository
+import com.pjarek.gym.service.ImportReview
 import com.pjarek.gym.service.PlanningModel
 import com.pjarek.gym.service.RoutinePlanner
 import com.pjarek.gym.service.flexibleGymRequest
@@ -17,11 +18,19 @@ import org.mockito.ArgumentMatchers.any
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart
 import java.util.UUID
+import org.apache.pdfbox.pdmodel.PDDocument
+import org.apache.pdfbox.pdmodel.PDPage
+import org.apache.pdfbox.pdmodel.PDPageContentStream
+import org.apache.pdfbox.pdmodel.font.PDType1Font
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts
+import org.apache.pdfbox.util.Matrix
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyMap
 import org.mockito.ArgumentMatchers.anyString
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.mock.web.MockHttpSession
@@ -137,6 +146,87 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         assertTrue(catalog.recentMovements(UUID.randomUUID()).isEmpty())
         jdbc.update("UPDATE workout SET completed_at=completed_at-interval '100 days', started_at=started_at-interval '100 days' WHERE id=?", workout)
         assertTrue(catalog.recentMovements(owner).isEmpty())
+    }
+
+    private fun tablePdf(): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        PDDocument().use { document ->
+            val page = PDPage()
+            document.addPage(page)
+            PDPageContentStream(document, page).use { stream ->
+                stream.beginText()
+                stream.setFont(PDType1Font(Standard14Fonts.FontName.HELVETICA), 10f)
+                fun line(y: Float, vararg cells: String) {
+                    cells.forEachIndexed { index, cell ->
+                        stream.setTextMatrix(Matrix.getTranslateInstance(30f + index * 150f, y))
+                        stream.showText(cell)
+                    }
+                }
+                line(700f, "Day 1 - Upper")
+                line(680f, "Exercise", "Options", "Sets x Rep Range", "RIR")
+                line(660f, "Standing Barbell Press", "Dumbbell", "3 x 7-9", "2")
+                line(640f, "Cable Flyes", "Machine", "2 x 14-16", "2")
+                line(620f, "Pull-ups", "Chin-ups", "2 x 5-8", "1")
+                stream.endText()
+            }
+            document.save(bytes)
+        }
+        return bytes.toByteArray()
+    }
+
+    @Test
+    fun `PDF review keeps all targets and requires confirmation before preview or save`() {
+        `when`(model.enabled).thenReturn(true)
+        mockMvc.perform(multipart(url).file(MockMultipartFile("source", "table.pdf", "application/pdf", tablePdf()))
+            .session(session).with(athlete).with(csrf()).param("revision", revision()).param("action", "import"))
+            .andExpect(flash().attributeCount(0))
+        verify(model, never()).ask(anyString(), anyMap())
+        val result = page()
+        val review = result.modelAndView!!.model["pendingImport"] as ImportReview
+        val html = result.response.contentAsString
+        assertPostFormsHaveOneCsrfToken(html)
+        assertTrue("Check exercise matches" in html && "Cable Flyes" in html && "Save routine" !in html)
+        assertEquals(listOf("Standing Military Press", "Cable Crossover"), review.choices.map { it.suggestion })
+        assertEquals(setOf("Pull-ups"), review.exact.keys)
+        val version = revision()
+        submit("save").andExpect(flash().attributeExists("errorMessage"))
+        submit("match", version, "exerciseId" to "1").andExpect(flash().attributeExists("errorMessage"))
+        val press = review.choices.first().id.toString()
+        submit("match", version, "exerciseId" to press, "exerciseId" to "-1")
+            .andExpect(flash().attributeExists("errorMessage"))
+        assertEquals(version, revision())
+        val fly = jdbc.queryForObject("SELECT id FROM exercise WHERE name='Flat Bench Cable Flyes'", Long::class.java)!!
+        submit("match", version, "exerciseId" to press, "exerciseId" to fly.toString()).andExpect(flash().attributeCount(0))
+        val preview = page().response.contentAsString
+        assertTrue("Flat Bench Cable Flyes" in preview && "Pullups" in preview && "Save routine" in preview)
+        submit("match", version).andExpect(flash().attributeExists("errorMessage"))
+        submit("save").andExpect(redirectedUrlPattern("/routines/*"))
+        assertEquals(1, jdbc.queryForObject("""SELECT count(*) FROM routine_item i JOIN routine_day d ON i.day_id=d.id
+            JOIN routine r ON d.routine_id=r.id JOIN app_user u ON r.owner_id=u.id
+            WHERE u.username='exercise-search-test' AND i.exercise_id=? AND i.planned_sets=2
+            AND i.min_reps=14 AND i.max_reps=16 AND i.rest_seconds=60""", Int::class.java, fly))
+    }
+
+    @Test
+    fun `an unknown exercise can be matched once for several days without another transcription`() {
+        `when`(model.enabled).thenReturn(true)
+        `when`(model.supportsImages).thenReturn(true)
+        val item = """{"exercise":"Unknown hold","sets":2,"rest":45,"seconds":50}"""
+        `when`(model.readImage(anyString(), anyMap(), any(ByteArray::class.java) ?: byteArrayOf())).thenReturn(
+            mapper.readTree("""{"name":"Core","days":[{"name":"A","items":[$item]},{"name":"B","items":[$item]}]}""")
+        )
+        val bytes = ByteArrayOutputStream()
+        ImageIO.write(BufferedImage(12, 16, BufferedImage.TYPE_INT_RGB), "png", bytes)
+        mockMvc.perform(multipart(url).file(MockMultipartFile("source", "plan.png", "image/png", bytes.toByteArray()))
+            .session(session).with(athlete).with(csrf()).param("revision", revision()).param("action", "import"))
+            .andExpect(flash().attributeCount(0))
+        val review = page().modelAndView!!.model["pendingImport"] as ImportReview
+        assertNull(review.choices.single().id)
+        val id = jdbc.queryForObject("SELECT id FROM exercise WHERE name='Plank'", Long::class.java)!!
+        submit("match", revision(), "exerciseId" to id.toString()).andExpect(flash().attributeCount(0))
+        val html = page().response.contentAsString
+        assertEquals(2, Regex("<strong>Plank</strong>").findAll(html).count())
+        verify(model).readImage(anyString(), anyMap(), any(ByteArray::class.java) ?: byteArrayOf())
     }
 
     @Test

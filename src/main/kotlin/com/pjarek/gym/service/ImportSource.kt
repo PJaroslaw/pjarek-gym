@@ -17,7 +17,7 @@ internal fun readRoutineSource(file: MultipartFile): ImportSource {
         if (bytes.take(5).toByteArray().decodeToString() == "%PDF-") {
             Loader.loadPDF(bytes).use { pdf ->
                 require(!pdf.isEncrypted && pdf.numberOfPages in 1..6) { "Use an unlocked PDF with 1–6 pages." }
-                val text = PDFTextStripper().getText(pdf).trim()
+                val text = PDFTextStripper().apply { wordSeparator = "\t" }.getText(pdf).trim()
                 require(text.isNotEmpty()) { "For scanned PDFs, upload a screenshot of the routine." }
                 require(text.length <= 5000) { "Choose a shorter PDF with up to 5000 characters." }
                 return ImportSource(text)

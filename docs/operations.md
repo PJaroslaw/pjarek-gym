@@ -57,8 +57,8 @@ Only configure a trusted provider. It receives training requests, proposed routi
 
 ### Provider choice and imports
 
-- `APP_AI_PROVIDER=ollama` uses the local `/api/chat` API. Text planning and text PDF imports use `APP_AI_MODEL`.
+- `APP_AI_PROVIDER=ollama` uses the local `/api/chat` API. Text planning and PDF imports that need model transcription use `APP_AI_MODEL`.
 - `APP_AI_PROVIDER=openai` uses an OpenAI-compatible Chat Completions endpoint with strict JSON schemas. Set `APP_AI_URL` to its base URL including any version prefix, such as `https://api.openai.com/v1`. Choose a compatible `APP_AI_MODEL`. Set `APP_AI_KEY` privately in the environment. If set, the key is sent as a bearer token to the configured endpoint. Verify that URL before enabling it. Hosted providers may charge for requests.
 - Set `APP_AI_VISION` to an available vision model at the same endpoint to enable PNG and JPEG imports. Leave it blank on a text-only deployment. A vision model may need more GPU memory than the text model.
-- Uploaded documents are processed during the request. The app sends the text of an unlocked PDF or a re-encoded screenshot to the configured provider. The database stores only the final routine on explicit save. Provider retention policies apply. Only upload material you are comfortable sharing with that provider.
+- Uploaded documents are processed during the request. The builder reads supported exercise tables locally. When it cannot parse an entire table, it sends the extracted PDF text to the configured provider. Screenshots go to the vision model as re-encoded PNGs. Pending matches and targets stay in the builder session. The database stores only the final routine on explicit save. Provider retention policies apply. Only upload material you are comfortable sharing with that provider.
 - History personalization is off by default. When selected, the app flags familiar exercise candidates for the provider. It does not send workout logs, timestamps, account identifiers or measurements.

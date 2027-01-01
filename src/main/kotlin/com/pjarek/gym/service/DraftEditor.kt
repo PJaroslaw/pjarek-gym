@@ -9,7 +9,10 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.context.annotation.SessionScope
 
-data class DraftSnapshot(val owner: UUID, val draft: TrainingDraft? = null, val revision: UUID = UUID.randomUUID())
+data class DraftSnapshot(
+    val owner: UUID, val draft: TrainingDraft? = null, val pendingImport: ImportReview? = null,
+    val revision: UUID = UUID.randomUUID()
+)
 
 @Service
 @SessionScope
@@ -21,10 +24,10 @@ class BuilderSession {
         snapshot?.takeIf { it.owner == owner } ?: DraftSnapshot(owner).also { snapshot = it }
 
     @Synchronized
-    fun update(owner: UUID, revision: UUID, change: (TrainingDraft?) -> TrainingDraft?) {
+    fun update(owner: UUID, revision: UUID, change: (DraftSnapshot) -> DraftSnapshot) {
         val state = current(owner)
         require(state.revision == revision) { "This draft changed or expired. Review the latest version." }
-        snapshot = DraftSnapshot(owner, change(state.draft))
+        snapshot = change(state)
     }
 }
 

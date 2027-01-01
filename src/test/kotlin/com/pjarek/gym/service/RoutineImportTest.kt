@@ -17,6 +17,32 @@ import tools.jackson.databind.json.JsonMapper
 
 class RoutineImportTest {
     @Test
+    fun `rep tables preserve ranges across wrapped options and reject partial extraction`() {
+        val text = """
+            Strength
+            Day 1 - Upper
+            Exercise|Options|Sets x Rep Range|1st Set RIR
+            Cable Flyes|Dumbbell or
+            machine
+            2 x 14-16|2
+            Pull-ups|Chin-ups|3 x 6|1
+            Day 2 - Lower
+            Exercise|Sets x Reps
+            Barbell Squat|3 x 5–7
+        """.trimIndent().replace('|', '\t')
+        val routine = requireNotNull(readRepTable(text))
+        assertEquals("Strength", routine.name)
+        assertEquals(listOf("Day 1 - Upper", "Day 2 - Lower"), routine.days.map { it.name })
+        assertEquals(listOf(ImportedExercise("Cable Flyes", 2, 14, 16, 0, 60),
+            ImportedExercise("Pull-ups", 3, 6, 6, 0, 60)), routine.days.first().items)
+        assertEquals(7, routine.days.last().items.single().maxReps)
+        assertNull(readRepTable(text.replace("3 x 5–7", "45 seconds")))
+        assertNull(readRepTable(text.replace("Day 2", "Day 3")))
+        assertNull(readRepTable(text.replace("Sets x Reps", "Rest")))
+        assertNull(readRepTable("Plank 3 x 45 seconds"))
+    }
+
+    @Test
     fun `reads PDF text and rejects invalid or oversized images regardless of MIME`() {
         val bytes = ByteArrayOutputStream()
         PDDocument().use { document ->
