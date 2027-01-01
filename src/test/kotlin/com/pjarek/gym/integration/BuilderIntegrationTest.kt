@@ -324,6 +324,40 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
     }
 
     @Test
+    fun `reviewed splits balance leg biased suggestions and respect locks on regeneration`() {
+        stubFlexiblePlanner()
+        val owner = UUID.randomUUID()
+        fun muscles(id: Long) = catalog.find(id)["primary_muscles"].toString()
+        for (scenario in SplitCase.entries) {
+            val review = planner.interpret(scenario.request)
+            val brief = when (scenario) {
+                SplitCase.SharedCore -> review.copy(include = "dumbbell bench press, barbell squat")
+                SplitCase.UpperLower -> review.copy(unique = true, sessions = review.sessions.mapIndexed { index, session ->
+                    if (index == 3) session.copy(required = "barbell squat") else session
+                })
+                else -> review
+            }
+            val draft = planner.generate(owner, brief)
+            scenario.checkDraft(draft, ::muscles)
+            if (scenario == SplitCase.UpperLower) {
+                assertEquals("Barbell Squat", draft.days.last().items.first().name)
+                assertEquals(24, draft.days.flatMap { it.items }.distinctBy { it.id }.size)
+            }
+            if (scenario != SplitCase.SharedCore) continue
+            val (upper, lower) = draft.days
+            assertTrue(upper.items.any { it.name == "Dumbbell Bench Press" })
+            assertTrue(lower.items.any { it.name == "Barbell Squat" })
+            val slot = upper.items.indexOfFirst { muscles(it.id) == "abdominals" }
+            val lock = upper.items[slot].copy(locked = true)
+            val locked = upper.copy(items = upper.items.toMutableList().apply { this[slot] = lock })
+            val revised = planner.generate(owner, brief, draft.copy(days = listOf(locked, lower)), onlyDay = 0)
+            assertEquals(lower, revised.days[1])
+            assertEquals(lock, revised.days[0].items[slot])
+            scenario.checkDraft(revised, ::muscles)
+        }
+    }
+
+    @Test
     fun `explicit lifts survive review and regeneration when the model omits every requirement`() {
         stubFlexiblePlanner()
         val request = "$flexibleGymRequest. I want dumbbell Bench press, deadlift, barbell squat."

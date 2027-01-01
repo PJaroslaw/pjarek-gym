@@ -4,14 +4,14 @@ cd "$(dirname "$0")/.."
 
 scenario=${1:-all}
 filter='*PlannerBenchmarkIntegrationTest'
-expected=6
+expected=10
 case "$scenario" in
   all) ;;
-  pullups|beginner|advanced|mixed|split|combined)
+  pullups|beginner|advanced|mixed|split|combined|upperLower|sharedCore|sharedPull|fullBody)
     filter="$filter.$scenario"
     expected=1
     ;;
-  *) echo 'Usage: bash scripts/benchmark-planner.sh [all|pullups|beginner|advanced|mixed|split|combined]' >&2; exit 2 ;;
+  *) echo 'Usage: bash scripts/benchmark-planner.sh [all|pullups|beginner|advanced|mixed|split|combined|upperLower|sharedCore|sharedPull|fullBody]' >&2; exit 2 ;;
 esac
 
 mkdir -p .gradle

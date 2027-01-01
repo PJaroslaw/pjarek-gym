@@ -78,7 +78,10 @@ class RoutinePlanner(
         val known = MutableList(brief.days) { index ->
             previous?.days?.getOrNull(index)?.items.orEmpty().filter { it.locked || index !in indices }
         }
-        val paired = brief.sharedLegDays()
+        val muscles = mutableMapOf<Long, Set<String>>()
+        val balance = TrainingSplitBalancer(brief) { id ->
+            muscles.getOrPut(id) { exercises.find(id)["primary_muscles"].toString().terms().toSet() }
+        }
         val assigned = brief.sessions.flatMap { it.required.terms() }.toSet()
         var lastDay = emptyList<DraftItem>()
         val days = (0 until brief.days).map { index ->
@@ -87,15 +90,16 @@ class RoutinePlanner(
             val spec = brief.session(index)
             val daily = brief.copy(minutes = spec.minutes)
             val planned = known.flatten()
-            val shared = if (index in paired) {
-                val other = paired.single { it != index }
-                SharedLegDay("push" in spec.movementLabels(), known[other]) {
-                    exercises.find(it)["primary_muscles"].toString().terms().toSet()
-                }
-            } else null
-            val choices = PlannerChoices(search, daily, preferences, recent, change, spec, shared)
+            val splitDay = balance.day(index, known, training.filter { it >= index })
+            val choices = PlannerChoices(search, daily, preferences, recent, change, spec, splitDay)
             choices.remember(planned, if (onlyDay == null) lastDay else previous?.days?.getOrNull(index - 1)?.items.orEmpty())
-            val blocked = if (brief.unique) planned.map { movement(it.name) }.toSet() else emptySet()
+            val blocked = if (brief.unique) buildSet {
+                addAll(planned.map { movement(it.name) })
+                // Leave exact lifts assigned to a later session available for that day.
+                for (later in training.filter { it > index }) {
+                    addAll(brief.session(later).required.terms().map(::movement))
+                }
+            } else emptySet()
             val day = if (spec.cardio) {
                 val locked = old?.items.orEmpty().filter { it.locked }
                 require(locked.size <= 1) { "Unlock extra movements before switching to a cardio session." }
@@ -147,7 +151,7 @@ class RoutinePlanner(
         val remaining = needed.filter { term -> fixed.values.none { matchesTerm(term, it.name, it.plan.tracking) } }
         val share = (remaining.size + daysLeft - 1) / daysLeft
         val positions = (0 until capacity).filterNot(fixed::containsKey).take(capacity - fixed.size)
-        val slots = choices.shared?.weeklySlots(remaining, positions, daysLeft == 1)
+        val slots = choices.splitDay?.weeklySlots(remaining, positions)
             ?: remaining.take(share).zip(positions)
         slots.forEach { (term, position) -> place(position, term) }
         return fixed.toSortedMap()
@@ -242,22 +246,22 @@ class RoutinePlanner(
                 }.toMutableList()
                 require(items.distinctBy { it.id }.size == items.size) { "Choose distinct exercise IDs." }
                 choices.balance(items, options, fixed.values, ::primary)
-                val legs = if (choices.shared == null) emptySet() else (items + fixed.values).filter {
-                    legWork(movementFamily(it.name), options[it.id]?.primary ?: primary(it.id).terms().toSet())
+                val secondary = if (choices.splitDay == null) emptySet() else (items + fixed.values).filter {
+                    choices.splitDay.isSecondary(movementFamily(it.name), options[it.id]?.primary ?: primary(it.id).terms().toSet())
                 }.map { it.id }.toSet()
                 val lifts = compounds + items.filter { options.getValue(it.id).compound }.map { it.id }
                 if (items.none { it.plan.tracking.timed }) {
                     items.sortWith(compareByDescending<DraftItem> { options.getValue(it.id).priority == Relevance.PRACTICE }
                         .thenByDescending { options.getValue(it.id).mainLift }
                         .thenByDescending { it.id in lifts }
-                        .thenBy { it.id in legs }
+                        .thenBy { it.id in secondary }
                         .thenByDescending { options.getValue(it.id).priority }
                         .thenByDescending { options.getValue(it.id).family.endsWith(" press") })
                 }
                 fixed.forEach { (slot, item) -> items.add(slot.coerceAtMost(items.size), item) }
                 return DraftDay(name, items)
                     .withTrainingTitle(spec) { options[it]?.primary ?: primary(it).terms().toSet() }
-                    .useBudget(brief, change, spec.minimum, lifts, legs)
+                    .useBudget(brief, change, spec.minimum, lifts, secondary)
                     .also { rules.day(brief, it, spec) }
             } catch (error: IllegalArgumentException) {
                 if (attempt == 1) throw error

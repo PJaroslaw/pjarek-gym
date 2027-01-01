@@ -8,7 +8,8 @@ private val numberWord = Regex("\\b(${quantities.joinToString("|")})\\b")
 private val negative = Regex("""\b(?:no|without|avoid|exclude|excluding|never|(?:do not|don't|must not) (?:use|want|include|add))\s+([^.;\n]+)""")
 private val repeats = Regex("""\b(no (?:repeats?|duplicates?)|(?:never|do not|don't) repeat|unique exercises|different exercises (?:each|every|across))\b""")
 private val withoutGear = Regex("""\b(no equipment|without (?:any )?equipment|equipment free|body ?weight only)\b""")
-private val goalTerms = setOf("core", "cardio", "shoulders", "chest", "legs", "back", "arms", "push", "pull")
+private val goalTerms = setOf("core", "cardio", "shoulders", "chest", "legs", "back", "arms", "push", "pull",
+    "upper body", "lower body", "full body", "upper", "lower", "abs")
 private val goalPhrase = Regex("""\b(progressions?|progress|improvements?|goals?|hypertrophy|endurance|fitness|strength|training|practice|workouts?|focus|sessions?|exercises?)\b""")
 private val inclusion = Regex("""\b(include|including|must|require|add|start|finish|begin|end|with|every|each)\b""")
 private val trailingRequirement = Regex("""\b((?:each|every) (?:day|session|workout)|daily|(?:is |are )?required)\b""")
@@ -94,7 +95,7 @@ internal fun JsonNode.toTrainingBrief(request: String, listed: List<String> = em
         forbidden.any { it.mentions(name) } || exclusions.any { name.normalized().mentions(it) }
     }.toMutableList()
     val suggested = string("include").terms().filter { term ->
-        term !in goalTerms && !goalPhrase.containsMatchIn(term.normalized()) &&
+        term.normalized() !in goalTerms && !goalPhrase.containsMatchIn(term.normalized()) &&
             required.none { it.normalized().mentions(term) || movement(it) == movement(term) } &&
             requested.any { it.mentions(term) } && forbidden.none { it.mentions(term) }
     }

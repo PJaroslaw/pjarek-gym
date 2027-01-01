@@ -35,7 +35,7 @@ internal class PlannerChoices(
     private val recent: Set<Long>,
     change: String,
     private val session: SessionSpec = SessionSpec("", brief.minutes),
-    val shared: SharedLegDay? = null
+    val splitDay: TrainingSplitBalancer.Day? = null
 ) {
     private val cache = mutableMapOf<String, List<Map<String, Any?>>>()
     private val pattern = DayPattern.reviewed(brief)
@@ -86,6 +86,7 @@ internal class PlannerChoices(
         }
         val sessionQueries = session.focus.lowercase().split(Regex("""[,+/&]""")).map { it.trim().take(60) }.filter { it.length >= 2 }
         val rank = compareByDescending<PlannerChoice> { it.priority == Relevance.PRACTICE }
+            .thenByDescending { splitDay != null && it.key !in alreadyChosen && (it.key in conventional || it.familiar) }
             .thenByDescending { it.key in focus.preferred || it.familiar }
             .thenByDescending { it.priority }
             .thenBy { it.key in lastDay }.thenBy { it.key in alreadyChosen }.thenByDescending { it.familiar }
@@ -108,9 +109,10 @@ internal class PlannerChoices(
         val support = standard.filterNot { "abdominals" in it.primary }
         val classic = relevant.filter { it in standard || it.family in basicFamilies }
         val menu = when {
-            shared != null && diverse.size >= minimum -> {
-                val (legs, upper) = basics.partition { legWork(it.family, it.primary) }
-                if (legs.size >= 2 && upper.size >= 4 && basics.size >= minimum) basics else diverse
+            splitDay != null && diverse.size >= minimum -> {
+                val staples = diverse.filter { it.family in basicFamilies || it.key in focus.preferred }
+                val covered = staples.map { movementGroup(it.family, it.primary) }.toSet()
+                if (staples.size >= minimum && covered.containsAll(session.movementLabels())) staples else diverse
             }
             focus.pullUps && support.size >= minimum && ("pull-up" in used ||
                 support.any { it.priority == Relevance.PRACTICE }) -> support
@@ -131,7 +133,7 @@ internal class PlannerChoices(
     fun balance(items: MutableList<DraftItem>, options: Map<Long, PlannerChoice>, fixed: Collection<DraftItem>,
                 fixedMuscles: (Long) -> String) {
         val fullBody = pattern.strength != null && focus.muscles.isEmpty()
-        if (!focus.balanceDaily && !fullBody) return
+        if (splitDay == null && !focus.balanceDaily && !fullBody) return
         val selected = items.map { options.getValue(it.id) }.toMutableList()
         val required = if (focus.pullUps) maxOf(1, items.size / 2) else (items.size + 1) / 2
         val hasPullUp = fixed.any { movementFamily(it.name) == "pull-up" }
@@ -143,8 +145,8 @@ internal class PlannerChoices(
             if (selected[slot].priority >= candidate.priority) break
             selected[slot] = candidate
         }
-        if (shared != null) {
-            shared.balance(selected, options.values, fixed, fixedMuscles)
+        if (splitDay != null) {
+            splitDay.balance(selected, options.values, fixed, fixedMuscles)
         } else if (fullBody && selected.size >= 3) {
             balanceFullBody(selected, options.values)
         } else if (focus.pullUps) {

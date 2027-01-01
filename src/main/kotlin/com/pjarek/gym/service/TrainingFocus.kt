@@ -68,7 +68,8 @@ private val muscleNames = listOf("chest", "shoulders", "biceps", "triceps", "qua
 internal val movementGroups = mapOf(
     "push" to listOf("chest", "shoulders", "triceps"),
     "pull" to listOf("lats", "middle back", "biceps", "traps"),
-    "legs" to listOf("quadriceps", "hamstrings", "glutes", "calves")
+    "legs" to listOf("quadriceps", "hamstrings", "glutes", "calves"),
+    "core" to listOf("abdominals")
 )
 
 private val staples = mapOf(
@@ -77,10 +78,11 @@ private val staples = mapOf(
     "pull" to listOf("pullups", "wide-grip lat pulldown", "seated cable rows", "dumbbell bicep curl",
         "dumbbell shrug", "bent-arm barbell pullover"),
     "legs" to listOf("barbell squat", "leg press", "romanian deadlift", "barbell hip thrust", "lying leg curls",
-        "standing calf raises", "leg extensions", "barbell lunge")
+        "standing calf raises", "leg extensions", "barbell lunge"),
+    "core" to listOf("crunches", "dead bug", "sit-up", "leg pull-in", "alternate heel touchers")
 )
 
-private val conventional = (staples.values.flatten() + listOf(
+internal val conventional = (staples.values.flatten() + listOf(
     "Chin-Up", "Band Assisted Pull-Up", "Scapular Pull-Up", "V-Bar Pulldown", "Close-Grip Front Lat Pulldown",
     "Bent Over Barbell Row", "Inverted Row", "One-Arm Dumbbell Row", "Face Pull", "Hammer Curls", "Barbell Curl",
     "Barbell Shrug", "Barbell Bench Press - Medium Grip", "Machine Bench Press",

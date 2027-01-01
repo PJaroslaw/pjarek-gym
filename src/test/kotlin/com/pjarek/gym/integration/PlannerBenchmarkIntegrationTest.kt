@@ -5,6 +5,7 @@ import com.pjarek.gym.model.TrainingDraft
 import com.pjarek.gym.service.RoutinePlanner
 import com.pjarek.gym.service.flexibleGymRequest
 import com.pjarek.gym.service.movementFamily
+import com.pjarek.gym.service.movementGroup
 import java.util.UUID
 import kotlin.math.abs
 import org.junit.jupiter.api.Assertions.*
@@ -55,11 +56,28 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
     @Order(6)
     fun combined() = benchmark(flexibleGymRequest, combined = true)
 
+    @Test
+    @Order(7)
+    fun upperLower() = benchmark(SplitCase.UpperLower.request)
+
+    @Test
+    @Order(8)
+    fun sharedCore() = benchmark(SplitCase.SharedCore.request)
+
+    @Test
+    @Order(9)
+    fun sharedPull() = benchmark(SplitCase.SharedPull.request)
+
+    @Test
+    @Order(10)
+    fun fullBody() = benchmark(SplitCase.FullBody.request)
+
     private fun benchmark(request: String, combined: Boolean = false) {
         val start = System.nanoTime()
         fun elapsed() = (System.nanoTime() - start) / 1_000_000
         println("PLANNER request $request")
         try {
+            val splitCase = SplitCase.entries.find { it.request == request }
             val brief = if (request == flexibleGymRequest) {
                 val review = planner.interpret(request)
                 assertEquals(2..3, review.minVisits..review.maxVisits)
@@ -70,7 +88,7 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
                     val rotation = listOf(cardio, push.copy(focus = "Push"), pull.copy(focus = "Pull"), pull.copy(focus = "Legs"))
                     review.copy(days = rotation.size, sessions = rotation)
                 }
-            } else planner.interpret("Three days per week. $request")
+            } else planner.interpret(if (splitCase == null) "Three days per week. $request" else request)
             println("PLANNER brief ${elapsed()}ms days=${brief.days} count=${brief.count} minutes=${brief.minutes} " +
                 "equipment=[${brief.equipment}] include=[${brief.include}] exclude=[${brief.exclude}] unique=${brief.unique}")
             if (request.startsWith("Intermediate")) assertEquals("assisted pull-up", brief.include)
@@ -92,7 +110,10 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
             if (combined) assertCombinedBalance(draft) { id ->
                 jdbc.queryForObject("SELECT primary_muscles FROM exercise WHERE id=?", String::class.java, id)!!
             }
-            verify(request, draft, combined)
+            if (splitCase == null) verify(request, draft, combined)
+            else splitCase.checkDraft(draft) { id ->
+                jdbc.queryForObject("SELECT primary_muscles FROM exercise WHERE id=?", String::class.java, id)!!
+            }
             verifyQuality(request, draft)
             println("PLANNER PASS ${elapsed()}ms")
         } catch (error: Throwable) {
@@ -114,7 +135,7 @@ class PlannerBenchmarkIntegrationTest : IntegrationTestSupport() {
             val check: () -> Unit = {
                 assertTrue(percent >= 60, "${day.name} uses only $percent% of the available time")
                 assertTrue(repeats.isEmpty(), "${day.name} repeats $repeats")
-                if ("Core" in day.name) assertTrue(muscles.count { "abdominals" in it } * 2 >= muscles.size,
+                if (day.name.startsWith("Core")) assertTrue(muscles.count { "abdominals" in it } * 2 >= muscles.size,
                     "Misleading title for ${day.name}")
                 assertTrue(day.items.none { it.name in setOf("Rope Climb", "London Bridges", "Side To Side Chins",
                     "Battling Ropes", "Chain Press", "Anti-Gravity Press", "Around The Worlds") },
@@ -226,6 +247,46 @@ internal fun assertCombinedBalance(draft: TrainingDraft, primary: (Long) -> Stri
             assertTrue(families.first() in setOf("pull-up", "pulldown", "row"), families.toString())
             assertTrue("row" in families && families.any { it in setOf("pull-up", "pulldown") }, families.toString())
             assertTrue(families.any { it in setOf("deadlift", "hip extension") }, families.toString())
+        }
+    }
+}
+
+internal enum class SplitCase(split: String, private val labels: List<String>) {
+    UpperLower("Four days per week. Upper/lower body", listOf("Upper Body", "Lower Body", "Upper Body", "Lower Body")),
+    SharedCore("Two days per week. Upper body + core / Lower body + core", listOf("Upper Body + Core", "Lower Body + Core")),
+    SharedPull("Two days per week. Push + Pull / Legs + Pull", listOf("Push + Pull", "Legs + Pull")),
+    FullBody("Three days per week. Full body strength", List(3) { "Full Body" });
+
+    val request = "$split. Six exercises per day. 60 minutes."
+
+    fun checkDraft(draft: TrainingDraft, primary: (Long) -> String) {
+        assertEquals(labels, draft.brief.sessions.map { it.focus })
+        assertEquals(labels.size, draft.days.size)
+        val previous = mutableSetOf<Long>()
+        for ((index, day) in draft.days.withIndex()) {
+            val counts = day.items.groupingBy {
+                movementGroup(movementFamily(it.name), primary(it.id).split(", ").toSet())
+            }.eachCount()
+            val details = "${day.name} $counts: ${day.items.map { it.name }}"
+            assertEquals(6, day.items.size, details)
+            assertTrue(day.minutes <= 60, details)
+            assertTrue(day.items.count { it.id in previous } <= 2, details)
+            previous.addAll(day.items.map { it.id })
+            when (this) {
+                UpperLower -> if (index % 2 == 0) {
+                    assertEquals(mapOf("push" to 3, "pull" to 3), counts, details)
+                } else assertEquals(mapOf("legs" to 6), counts, details)
+                SharedCore -> {
+                    assertTrue(counts.getOrDefault("core", 0) in 1..2, details)
+                    if (index == 0) assertEquals(setOf("push", "pull", "core"), counts.keys, details)
+                    else assertEquals(setOf("legs", "core"), counts.keys, details)
+                }
+                SharedPull -> {
+                    val main = if (index == 0) "push" else "legs"
+                    assertEquals(mapOf(main to 4, "pull" to 2), counts, details)
+                }
+                FullBody -> assertEquals(mapOf("push" to 2, "pull" to 2, "legs" to 2), counts, details)
+            }
         }
     }
 }

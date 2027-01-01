@@ -9,7 +9,7 @@ import com.pjarek.gym.model.TrainingBrief
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
-class SharedLegDayTest {
+class TrainingSplitBalancerTest {
     private val plan = ExercisePlan(Tracking.WEIGHTED, 3, 8, 12, null, 90)
     private val push = SessionSpec("Push + Legs", 90, kind = "strength")
     private val pull = push.copy(focus = "Pull + Legs")
@@ -24,30 +24,66 @@ class SharedLegDayTest {
     private fun suggest(size: Int, other: List<DraftItem> = emptyList(), fixed: List<DraftItem> = emptyList(),
                         options: List<PlannerChoice> = menu): List<String> {
         val selected = options.take(size).toMutableList()
-        val day = SharedLegDay(true, other) { menu[it.toInt()].primary }
+        val rotation = TrainingSplitBalancer(brief) { menu[it.toInt()].primary }
+        val day = rotation.day(0, listOf(fixed, other), listOf(0, 1))!!
         day.balance(selected, options, fixed) { menu[it.toInt()].primary.single() }
         assertEquals(size, selected.distinctBy { it.id }.size)
         return selected.map { it.family }
     }
 
     @Test
-    fun `pairing follows reviewed strength days even in reverse order and leaves dedicated splits alone`() {
-        assertEquals(listOf(0, 1), brief.copy(sessions = listOf(pull, push)).sharedLegDays())
-        assertTrue(brief.copy(sessions = listOf(push, pull.copy(kind = "training"))).sharedLegDays().isEmpty())
-        assertTrue(brief.copy(sessions = listOf(push, push)).sharedLegDays().isEmpty())
-        assertTrue(brief.copy(days = 3, sessions = listOf(push.copy(focus = "Push"),
-            pull.copy(focus = "Pull"), push.copy(focus = "Legs"))).sharedLegDays().isEmpty())
+    fun `reviewed labels expand into movement groups only on strength days`() {
+        assertEquals(setOf("push", "pull", "core"), push.copy(focus = "Upper Body + Core").movementLabels())
+        assertEquals(setOf("legs", "pull"), push.copy(focus = "Lower Body + Pull").movementLabels())
+        assertEquals(setOf("push", "pull", "legs"), push.copy(focus = "Full-body B").movementLabels())
+        assertTrue(push.copy(focus = "Upper back and pull-ups").movementLabels().isEmpty())
+        assertTrue(push.copy(kind = "training").movementLabels().isEmpty())
+        assertTrue(push.copy(kind = "cardio", required = "treadmill").movementLabels().isEmpty())
+    }
+
+    @Test
+    fun `repeated five exercise full body days spread the extra lifts over the rotation`() {
+        val sessions = List(3) { push.copy(focus = "Full Body") }
+        val rotation = TrainingSplitBalancer(brief.copy(days = 3, sessions = sessions)) { emptySet() }
+        val options = menu + listOf("Pullups", "Cable Row", "Barbell Curl").mapIndexed { i, name ->
+            PlannerChoice((20 + i).toLong(), name, Tracking.WEIGHTED, false, movementFamily(name),
+                setOf("lats"), Relevance.PRIMARY)
+        }
+        val known = MutableList(3) { emptyList<DraftItem>() }
+        for (index in sessions.indices) {
+            val selected = options.take(5).toMutableList()
+            rotation.day(index, known, (index..2).toList())!!.balance(selected, options, emptyList()) { "" }
+            assertTrue(fullBodyGroups.all { group -> selected.any { it.family in group } })
+            known[index] = selected.map { DraftItem(it.id, it.name, plan) }
+        }
+        assertEquals(mapOf("push" to 5, "pull" to 5, "legs" to 5),
+            known.flatten().groupingBy { movementGroup(movementFamily(it.name)) }.eachCount())
+    }
+
+    @Test
+    fun `upper work shared with a dedicated upper day leaves more space for legs`() {
+        val rotation = TrainingSplitBalancer(brief.copy(sessions = listOf(
+            push.copy(focus = "Upper Body + Lower Body"), pull.copy(focus = "Upper Body")
+        ))) { emptySet() }
+        val options = menu + PlannerChoice(20, "Cable Row", Tracking.WEIGHTED, false, "row", setOf("lats"), Relevance.PRIMARY)
+        val selected = options.takeLast(6).toMutableList()
+        val day = rotation.day(0, listOf(emptyList(), emptyList()), listOf(0, 1))!!
+        day.balance(selected, options, emptyList()) { "" }
+        assertEquals(3, selected.count { movementGroup(it.family) == "legs" })
+        assertTrue(selected.any { movementGroup(it.family) == "pull" })
     }
 
     @Test
     fun `weekly lifts follow movement families even with pull first and locked slots`() {
-        val pullDay = SharedLegDay(false, emptyList()) { emptySet() }
-        val pushDay = SharedLegDay(true, emptyList()) { emptySet() }
+        val rotation = TrainingSplitBalancer(brief) { emptySet() }
+        val known = List(2) { emptyList<DraftItem>() }
+        val pullDay = rotation.day(1, known, listOf(1, 0))!!
+        val pushDay = rotation.day(0, known, listOf(0, 1))!!
         val lifts = listOf("barbell squat", "barbell deadlift", "dumbbell bench press")
-        assertEquals(listOf("barbell deadlift" to 2), pullDay.weeklySlots(lifts, listOf(0, 2, 3), false))
+        assertEquals(listOf("barbell deadlift" to 2), pullDay.weeklySlots(lifts, listOf(0, 2, 3)))
         assertEquals(listOf("dumbbell bench press" to 0, "barbell squat" to 2),
-            pushDay.weeklySlots(lifts, listOf(0, 2, 3), false))
-        assertEquals(listOf("barbell deadlift" to 0), pullDay.weeklySlots(listOf("barbell deadlift"), listOf(0), true))
+            pushDay.weeklySlots(lifts, listOf(0, 2, 3)))
+        assertEquals(listOf("barbell deadlift" to 0), pullDay.weeklySlots(listOf("barbell deadlift"), listOf(0)))
     }
 
     @Test

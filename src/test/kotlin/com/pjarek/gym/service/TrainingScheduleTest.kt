@@ -15,6 +15,18 @@ class TrainingScheduleTest {
     """)
 
     @Test
+    fun `recognizes explicit shared focuses without treating exercises as splits`() {
+        fun rotation(text: String) = guess.toTrainingBrief("Two days per week. $text").sessions.map { it.focus }
+        assertEquals(listOf("Lower Body + Core", "Upper Body + Core"), rotation("Lower/upper with core on both days"))
+        assertEquals(listOf("Push + Pull", "Legs + Pull"), rotation("Push and pull on day one, legs & pull on day two"))
+        assertEquals(listOf("Push + Legs", "Pull + Legs"), rotation("Push, pull and legs"))
+        assertEquals(List(2) { "Full Body + Core" }, rotation("Full-body + core"))
+        for (text in listOf("No full body days", "Upper back and lower back", "Push-ups and pull-ups")) {
+            assertTrue(guess.toTrainingBrief(text).sessions.all { it.kind == "training" }, text)
+        }
+    }
+
+    @Test
     fun `explicit split and duration ranges take precedence over the model`() {
         val brief = guess.toTrainingBrief(flexibleGymRequest)
         assertEquals(2..3, brief.minVisits..brief.maxVisits)

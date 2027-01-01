@@ -35,6 +35,37 @@ private fun MatchResult.sessionInterval(source: String): IntRange? {
     return start..end
 }
 
+private const val splitPart = """(?:upper(?: body)?|lower(?: body)?|full body|push|pull|legs|core|abs)"""
+private val joinFocus = Regex("""\s*(?:\+|&|\band\b)\s*""")
+private val combinedFocus = Regex("""\b$splitPart(?:(?:\s*[+&]\s*| and )$splitPart)+\b(?! (?:ups?|back)\b)""")
+private val excludedFocus = Regex("""\b(?:no|avoid|without|exclude|not|don't want) (?:a )?$splitPart\b""")
+private val bodyFocus = Regex("""\b(upper|lower)(?: body)?\b(?! back)""")
+
+private fun requestedSplit(source: String, days: Int): List<String> {
+    val text = source.replace(excludedFocus, "")
+    val combined = combinedFocus.findAll(text).map { match ->
+        match.value.split(joinFocus).joinToString(" + ") { part ->
+            part.split(' ').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
+        }
+    }.toList()
+    if (combined.size >= 2) return combined
+    if (combined.singleOrNull()?.startsWith("Full Body + ") == true) return combined
+    val body = bodyFocus.findAll(text).map { it.groupValues[1] }.distinct().toList()
+    if (body.size == 2) {
+        val core = Regex("""\b(?:core|abs) (?:on )?(?:both|every|each|all)\b""").containsMatchIn(text)
+        return body.map { it.replaceFirstChar(Char::uppercase) + " Body" + if (core) " + Core" else "" }
+    }
+    if (Regex("""\bfull body\b""").containsMatchIn(text)) return listOf("Full Body")
+    if (listOf("push", "pull", "legs").all { Regex("\\b$it\\b(?! ups?\\b)").containsMatchIn(text) }) {
+        return when (days) {
+            1 -> listOf("Push + Pull + Legs")
+            2 -> listOf("Push + Legs", "Pull + Legs")
+            else -> listOf("Push", "Pull", "Legs")
+        }
+    }
+    return emptyList()
+}
+
 internal fun trainingSchedule(source: String, defaultDays: Int, defaultMinutes: Int,
                               pattern: DayPattern, labels: List<String>): TrainingSchedule {
     val match = visits.find(source) ?: visitRange.find(source)
@@ -60,22 +91,19 @@ internal fun trainingSchedule(source: String, defaultDays: Int, defaultMinutes: 
     }
     val max = window?.last ?: defaultMinutes
     val min = window?.first?.takeIf { it != max } ?: 0
-    val hasSplit = listOf("push", "pull", "legs").all { Regex("\\b$it\\b").containsMatchIn(text) }
-    val strengthDays = (high - if (cardio) 1 else 0).coerceAtLeast(if (hasSplit) 1 else 0)
+    val slots = high - if (cardio) 1 else 0
+    val rotation = if (pattern.runSeconds == null && !pattern.coreFinish) requestedSplit(text, slots) else emptyList()
+    val strengthDays = slots.coerceAtLeast(if (rotation.isEmpty()) 0 else 1)
     val sessions = buildList {
         if (cardio) {
             val time = cardioTime ?: max
             add(SessionSpec("Cardio", time, time, machine?.value ?: "treadmill", "cardio"))
         }
         repeat(strengthDays) { index ->
-            val focus = when {
-                hasSplit && strengthDays == 1 -> "Push + Pull + Legs"
-                hasSplit && strengthDays == 2 -> if (index == 0) "Push + Legs" else "Pull + Legs"
-                hasSplit -> listOf("Push", "Pull", "Legs")[index % 3]
-                else -> labels.getOrNull(size).orEmpty().take(80)
-            }
-            add(SessionSpec(focus, max, min, kind = if (hasSplit || cardio) "strength" else "training",
-                suggestedFocus = !hasSplit))
+            val focus = if (rotation.isEmpty()) labels.getOrNull(size).orEmpty().take(80)
+                else rotation[index % rotation.size]
+            add(SessionSpec(focus, max, min, kind = if (rotation.isNotEmpty() || cardio) "strength" else "training",
+                suggestedFocus = rotation.isEmpty()))
         }
     }
     return TrainingSchedule(low..high, sessions)
