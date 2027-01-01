@@ -61,8 +61,7 @@ class BuilderController(
                     "generate" -> {
                         val brief = params.brief()
                         val change = params["change"].orEmpty().trim()
-                        val reviewed = if (change.isBlank()) brief else brief.copy(request = brief.request + "\n" + change)
-                        planner.generate(owner, reviewed, draft, change = change)
+                        planner.generate(owner, brief, draft, change = change)
                     }
                     "day" -> planner.generate(owner, requireNotNull(draft).brief, draft, params.index("day"))
                     "edit", "lock" -> editor.edit(owner, requireNotNull(draft), params.index("day"), params.index("position"),

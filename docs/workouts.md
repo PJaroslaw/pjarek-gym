@@ -30,6 +30,8 @@ Enter time as seconds, `m:ss` or `h:mm:ss`. A treadmill run of `25:00` over 5 km
 
 A routine contains named days, and each day contains ordered exercises. Each exercise has the targets shown above. Creating a routine does not add a day automatically. Starting a day creates a workout with copies of that day's exercise plan and instruction text, so later plan edits do not rewrite the workout record.
 
+When using **Create with AI**, the draft keeps the two most recent follow-ups (up to 500 characters each) separate from the 1,500-character goal. Editing the goal clears those follow-ups on successful generation.
+
 Users can also start an ad hoc workout. Starting one from an exercise detail page places that exercise into the new workout and selects it immediately. In an empty ad hoc workout, search is ready below the workout clock. During any active workout, use **＋ Add exercise** at the top or scroll to **Add an exercise** after the current movement. Type at least two characters of the name, choose a match and select **＋ Add**. Editing the search text clears the choice. The new exercise opens immediately with its default tracking. Search is unavailable while paused or after completion.
 
 ## Replacing an exercise
