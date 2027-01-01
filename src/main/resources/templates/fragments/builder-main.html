@@ -244,27 +244,13 @@
         ></span>
       </small>
       <div class="routine-item-row" th:each="item,i : ${day.items}">
-        <div class="routine-item-main">
+        <div class="routine-item-main draft-item-heading">
           <span>
             <strong th:text="${item.name}"></strong>
             <small
               th:text="${item.planLabel + (item.tracking == 'CARDIO' ? '' : ' · ' + item.rest_seconds + 's rest')}"
             ></small>
           </span>
-          <details class="routine-item-edit">
-            <summary>Edit or replace</summary>
-            <form class="routine-item-edit-form" method="post" th:action="@{/routines/builder}">
-              <input type="hidden" name="revision" th:value="${revision}" />
-              <input type="hidden" name="day" th:value="${d.index}" />
-              <input type="hidden" name="position" th:value="${i.index}" />
-              <label>
-                Exercise
-                <div th:replace="~{fragments/exercise-picker :: picker(null, ${item.id}, ${item.name})}"></div>
-              </label>
-              <div th:replace="~{fragments/tracking :: plan(${item})}"></div>
-              <button class="button secondary small" name="action" value="edit">Update draft</button>
-            </form>
-          </details>
           <form method="post" th:action="@{/routines/builder}">
             <input type="hidden" name="revision" th:value="${revision}" />
             <input type="hidden" name="day" th:value="${d.index}" />
@@ -273,11 +259,26 @@
               class="button small"
               name="action"
               value="lock"
+              th:attr="aria-label=${(item.locked ? 'Unlock ' : 'Lock ') + item.name}"
               th:classappend="${item.locked ? 'primary' : 'secondary'}"
               th:text="${item.locked ? 'Locked · Unlock' : 'Lock'}"
             ></button>
           </form>
         </div>
+        <details class="routine-item-edit">
+          <summary th:attr="aria-label=|Edit or replace ${item.name}|">Edit or replace</summary>
+          <form class="routine-item-edit-form" method="post" th:action="@{/routines/builder}">
+            <input type="hidden" name="revision" th:value="${revision}" />
+            <input type="hidden" name="day" th:value="${d.index}" />
+            <input type="hidden" name="position" th:value="${i.index}" />
+            <label>
+              Exercise
+              <div th:replace="~{fragments/exercise-picker :: picker(null, ${item.id}, ${item.name})}"></div>
+            </label>
+            <div th:replace="~{fragments/tracking :: plan(${item})}"></div>
+            <button class="button secondary small" name="action" value="edit">Update draft</button>
+          </form>
+        </details>
       </div>
       <form method="post" th:action="@{/routines/builder}" data-planning>
         <input type="hidden" name="revision" th:value="${revision}" />

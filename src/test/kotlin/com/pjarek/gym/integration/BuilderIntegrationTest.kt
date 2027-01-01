@@ -120,13 +120,16 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         val preview = page().response.contentAsString
         assertPostFormsHaveOneCsrfToken(preview)
         assertTrue(preview.contains("Plank") && preview.contains("data-exercise-picker"))
+        assertTrue("aria-label=\"Lock Plank\"" in preview)
+        assertTrue("aria-label=\"Edit or replace Plank\"" in preview)
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM routine WHERE owner_id=?", Int::class.java, owner))
         val location = arrayOf("day" to "0", "position" to "0")
         submit("edit", revision(), *location, "exerciseId" to id.toString(), "tracking" to "TIMED", "target" to "1:30")
             .andExpect(flash().attributeCount(0))
         submit("lock", revision(), *location)
         submit("day", revision(), "day" to "0").andExpect(flash().attributeCount(0))
-        assertTrue(page().response.contentAsString.contains("Locked"))
+        val locked = page().response.contentAsString
+        assertTrue("Locked" in locked && "aria-label=\"Unlock Plank\"" in locked)
         val version = revision()
         submit("save", version).andExpect(redirectedUrlPattern("/routines/*"))
         submit("save", version).andExpect(flash().attributeExists("errorMessage"))
@@ -198,6 +201,13 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         val fly = jdbc.queryForObject("SELECT id FROM exercise WHERE name='Flat Bench Cable Flyes'", Long::class.java)!!
         submit("match", version, "exerciseId" to press, "exerciseId" to fly.toString()).andExpect(flash().attributeCount(0))
         val preview = page().response.contentAsString
+        val rows = preview.split("class=\"routine-item-row\"").drop(1)
+        assertEquals(3, rows.size)
+        rows.forEach { row ->
+            val header = row.substringBefore("</div>")
+            assertTrue("value=\"lock\"" in header && "<details" !in header)
+            assertTrue("<details class=\"routine-item-edit\"" in row.substringAfter("</div>"))
+        }
         assertTrue("Flat Bench Cable Flyes" in preview && "Pullups" in preview && "Save routine" in preview)
         submit("match", version).andExpect(flash().attributeExists("errorMessage"))
         submit("save").andExpect(redirectedUrlPattern("/routines/*"))

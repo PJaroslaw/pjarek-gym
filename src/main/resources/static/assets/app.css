@@ -467,6 +467,17 @@ select option{background:var(--option-bg);color:var(--option-color)}
 .builder-check input{width:auto}
 .builder-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}
 .builder summary{cursor:pointer;font-weight:600}
+.draft-item-heading{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.draft-item-heading .button{min-height:40px}
+.builder .routine-item-edit{display:block;min-width:0;margin-top:4px}
+.builder .routine-item-edit>summary{display:flex;align-items:center;gap:8px;width:fit-content;min-height:40px;font-size:13px}
+.builder .routine-item-edit>summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.builder .routine-item-edit[open]>summary::after{transform:rotate(225deg) translate(-1px,-1px)}
+.builder .routine-item-edit-form>label{min-width:0;font-size:13px}
+@media(max-width:620px){
+ .builder .routine-item-edit-form :is(input,select){font-size:16px}
+ .builder .routine-item-edit-form>button{width:100%;min-height:44px}
+}
 .builder [aria-busy] button{cursor:progress;opacity:.75}
 
 .builder [hidden]{display:none!important}
