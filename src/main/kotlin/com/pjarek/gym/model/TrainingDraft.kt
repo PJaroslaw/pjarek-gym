@@ -33,4 +33,8 @@ data class DraftDay(val name: String, val items: List<DraftItem>) {
     val minutes: Long get() = (items.sumOf { it.seconds } + 30L * (items.size - 1) + 59) / 60
 }
 
-data class TrainingDraft(val brief: TrainingBrief, val days: List<DraftDay>)
+data class TrainingDraft(
+    val brief: TrainingBrief,
+    val days: List<DraftDay>,
+    val refinements: List<String> = emptyList()
+)

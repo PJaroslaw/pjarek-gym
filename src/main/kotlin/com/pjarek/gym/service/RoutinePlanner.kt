@@ -41,7 +41,16 @@ class RoutinePlanner(
 
     fun generate(owner: UUID, brief: TrainingBrief, previous: TrainingDraft? = null, onlyDay: Int? = null,
                  change: String = ""): TrainingDraft {
-        require(change.length <= 500) { "Keep the change request under 500 characters." }
+        require(change.length <= 500) { "Use up to 500 characters for the change request." }
+        val history = previous?.takeIf { it.brief.request == brief.request }?.refinements.orEmpty()
+        val refinements = if (change.isBlank()) history else (history + change).takeLast(2)
+        val latest = refinements.lastOrNull().orEmpty()
+        val earlier = refinements.getOrNull(refinements.lastIndex - 1)
+        return plan(owner, brief, previous, onlyDay, latest, earlier).copy(refinements = refinements)
+    }
+
+    private fun plan(owner: UUID, brief: TrainingBrief, previous: TrainingDraft?, onlyDay: Int?,
+                     change: String, earlier: String?): TrainingDraft {
         require(onlyDay == null || (previous != null && onlyDay in previous.days.indices && previous.brief == brief))
         require(previous?.days?.drop(brief.days)?.none { day -> day.items.any { it.locked } } != false) {
             "Unlock exercises before removing their day."
@@ -49,6 +58,7 @@ class RoutinePlanner(
         val preferences = exercises.preferences(owner)
         val context = """
             Original goal: ${brief.request}
+            Previous change: ${earlier.orEmpty()}
             Latest change: $change
             These reviewed rules take precedence: ${brief.days} days, at most ${brief.minutes} minutes each,
             ${if (brief.count == 0) "choose a suitable exercise count" else "exactly ${brief.count} exercises per day"}.

@@ -457,3 +457,14 @@ select option{background:var(--option-bg);color:var(--option-color)}
   .set-entry-form>.button,.hold-timer{width:100%}
   .measurement-fields input,.measurement-fields select{font-size:16px}
 }
+
+.builder{overflow-wrap:anywhere}
+.builder-fields,.builder-fields label{display:grid;gap:8px;min-width:0}
+.builder-fields{gap:16px;margin-top:14px}
+.builder-fields textarea{resize:vertical;background:var(--bg);color:var(--text);font:inherit;padding:12px;border:1px solid var(--line);border-radius:7px;width:100%}
+.builder-fields small{color:var(--muted)}
+.builder-fields .builder-check{display:flex;align-items:center}
+.builder-check input{width:auto}
+.builder-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}
+.builder summary{cursor:pointer;font-weight:600}
+.builder [aria-busy] button{cursor:progress;opacity:.75}

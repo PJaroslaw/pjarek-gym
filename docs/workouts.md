@@ -30,6 +30,8 @@ Enter time as seconds, `m:ss` or `h:mm:ss`. A treadmill run of `25:00` over 5 km
 
 A routine contains named days, and each day contains ordered exercises. Each exercise has the targets shown above. Creating a routine does not add a day automatically. Starting a day creates a workout with copies of that day's exercise plan and instruction text, so later plan edits do not rewrite the workout record.
 
+When using **Create with AI**, the draft keeps the two most recent follow-ups (up to 500 characters each) separate from the 1,500-character goal. Editing the goal clears those follow-ups on successful generation.
+
 Users can also start an ad hoc workout. Starting one from an exercise detail page places that exercise into the new workout and selects it immediately. In an empty ad hoc workout, search is ready below the workout clock. During any active workout, use **＋ Add exercise** at the top or scroll to **Add an exercise** after the current movement. Type at least two characters of the name, choose a match and select **＋ Add**. Editing the search text clears the choice. The new exercise opens immediately with its default tracking. Search is unavailable while paused or after completion.
 
 ## Replacing an exercise
@@ -65,3 +67,11 @@ Finishing a workout marks it complete. The overview and history pages show compl
 ## Accounts and preferences
 
 Users can select KG or LB display and LIGHT, DARK, or SYSTEM appearance in Settings. SYSTEM follows the device preference. An administrator can create accounts with permanent or temporary passwords, reset passwords, enable or disable accounts, and delete accounts. Administrators cannot disable or delete their own account. User data inspection is read-only and uses separate routine and workout detail pages.
+
+## Create with AI
+
+When enabled, open **Routines → Create with AI**. Describe your goals, experience and limitations, then review the proposed name, schedule and restrictions. Use catalog equipment names such as `body only`, `machine`, `bands`, `cable`, `barbell` and `dumbbell`. Blank equipment permits all categories. The count includes warm-ups and timed exercises. Zero lets the planner choose.
+
+Before saving, check the exercise order, tracking, targets and time estimates. **Edit or replace** uses the same fuzzy picker and plan fields as saved routines. Lock movements you want to keep when regenerating a day or refining the week. Enter a follow-up request in **Refine or regenerate the week** and update any conflicting limits in the form. Regeneration can take several model calls. A failed request leaves your last draft available.
+
+There is one temporary draft per signed-in session. Discard it to start over. **Save routine** creates a regular routine. Leaving the page does not start a workout or save a routine. Signing out ends the session and clears unsaved work.

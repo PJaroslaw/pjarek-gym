@@ -12,11 +12,31 @@ import java.net.InetSocketAddress
 import java.util.UUID
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.anyMap
+import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 import tools.jackson.databind.json.JsonMapper
 
 class PlanningTest {
+    @Test
+    fun `a full length goal and refinement can be reused without growing the request`() {
+        val model = mock(PlanningModel::class.java)
+        val planner = RoutinePlanner(model, ExerciseSearchService(repo), repo, rules)
+        val owner = UUID.randomUUID()
+        val goal = brief.copy(request = "Core".padEnd(1500, 'x'))
+        val change = "More holds".padEnd(500, 'y')
+        val previous = TrainingDraft(goal, listOf(DraftDay("Core", listOf(plank.copy(locked = true)))))
+        val outline = JsonMapper.builder().build().readTree("""{"days":[{"name":"Core","terms":["plank"]}]}""")
+        `when`(model.ask(anyString(), anyMap())).thenReturn(outline)
+        `when`(repo.active(4)).thenReturn(true)
+        `when`(repo.find(4)).thenReturn(row)
+        val updated = planner.generate(owner, goal, previous, change = change)
+        assertEquals(goal, updated.brief)
+        assertEquals(listOf(change), planner.generate(owner, goal, updated, onlyDay = 0).refinements)
+        assertThrows(IllegalArgumentException::class.java) { planner.generate(owner, goal, updated, change = change + "!") }
+    }
+
     private val repo = mock(ExerciseRepository::class.java)
     private val rules = DraftRules(repo)
     private val brief = TrainingBrief("Get stronger", "Core", 1, 10, 1, "body only", "jumping", "", false)
