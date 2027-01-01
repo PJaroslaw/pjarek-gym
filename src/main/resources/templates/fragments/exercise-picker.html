@@ -1,21 +1,48 @@
 <div
   xmlns:th="http://www.thymeleaf.org"
-  th:fragment="picker(inputId, exerciseId, exerciseName)"
+  th:fragment="picker(inputId, label, exerciseId, exerciseName, fieldPrefix)"
   class="exercise-picker"
   data-exercise-picker
 >
+  <div class="exercise-picker-heading">
+    <label th:if="${label != null}" th:for="${inputId}" th:text="${label}"></label>
+    <button
+      type="button"
+      class="exercise-details-link"
+      aria-haspopup="dialog"
+      th:hidden="${exerciseId == null}"
+      th:attr="data-preview-id=${exerciseId},aria-label=|View details for ${exerciseName}|"
+    >
+      View details
+    </button>
+  </div>
   <input
     type="search"
     class="exercise-picker-search"
     th:id="${inputId}"
+    th:name="${fieldPrefix != null ? fieldPrefix + '.name' : null}"
     th:value="${exerciseName}"
     placeholder="Search exercises…"
     maxlength="100"
     autocomplete="off"
-    aria-label="Search exercises"
+    th:aria-label="${label == null ? 'Search exercises' : null}"
     aria-expanded="false"
     required
   />
-  <input type="hidden" name="exerciseId" th:value="${exerciseId}" />
-  <div class="exercise-picker-results" role="listbox" aria-label="Matching exercises" hidden></div>
+  <input
+    type="hidden"
+    th:name="${fieldPrefix != null ? fieldPrefix + '.exerciseId' : 'exerciseId'}"
+    th:value="${exerciseId}"
+  />
+  <div class="exercise-picker-results" role="group" aria-label="Matching exercises" hidden></div>
 </div>
+
+<button
+  xmlns:th="http://www.thymeleaf.org"
+  th:fragment="nameLink(exerciseId, exerciseName)"
+  type="button"
+  class="exercise-name-link"
+  aria-haspopup="dialog"
+  th:attr="data-preview-id=${exerciseId},aria-label=|View details for ${exerciseName}|"
+  th:text="${exerciseName}"
+></button>

@@ -49,6 +49,13 @@ class ExerciseLibraryController(
         return "exercise-detail"
     }
 
+    @GetMapping("/exercise/{id}/preview")
+    fun preview(@PathVariable id: Long, model: Model): String {
+        model.addAttribute("exercise", exerciseLibraryService.exercise(id))
+        model.addAttribute("preview", true)
+        return "fragments/exercise-detail-main :: overview"
+    }
+
     @PostMapping("/exercise/{id}/tracking")
     fun preference(@PathVariable id: Long, @AuthenticationPrincipal user: UserDetails,
                    @RequestParam tracking: Tracking?): String {

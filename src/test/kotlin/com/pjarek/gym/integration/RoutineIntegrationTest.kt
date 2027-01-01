@@ -27,6 +27,10 @@ class RoutineIntegrationTest : IntegrationTestSupport() {
             .andReturn().response.contentAsString
 
         assertPostFormsHaveOneCsrfToken(page)
+        assertTrue("data-preview-id=\"$exerciseId\"" in page)
+        assertTrue("View details for Incline Dumbbell Press" in page)
+        assertTrue("exercise-details-link" in page.substringAfter("routine-item-edit-form").substringBefore("</form>"))
+        assertTrue("exercise-details-link" in page.substringAfter("add-item-form").substringBefore("</form>"))
         assertTrue(page.indexOf("routine-item-delete") > page.indexOf("routine-item-main"))
         assertTrue(page.indexOf("day-danger-zone") > page.indexOf("add-item-form"))
         assertTrue(page.indexOf("routine-danger-zone") > page.indexOf("add-day"))

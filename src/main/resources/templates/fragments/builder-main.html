@@ -20,9 +20,8 @@
         carry over to the preview.
       </p>
       <div th:each="choice,i : ${pendingImport.choices}">
-        <label th:for="|match-${i.index}|" th:text="${choice.original}"></label>
         <div
-          th:replace="~{fragments/exercise-picker :: picker(${'match-' + i.index}, ${choice.id}, ${choice.suggestion})}"
+          th:replace="~{fragments/exercise-picker :: picker(${'match-' + i.index}, ${choice.original}, ${choice.id}, ${choice.suggestion}, null)}"
         ></div>
       </div>
       <button class="button primary" name="action" value="match">Preview routine</button>
@@ -246,7 +245,7 @@
       <div class="routine-item-row" th:each="item,i : ${day.items}">
         <div class="routine-item-main draft-item-heading">
           <span>
-            <strong th:text="${item.name}"></strong>
+            <button th:replace="~{fragments/exercise-picker :: nameLink(${item.id}, ${item.name})}"></button>
             <small
               th:text="${item.planLabel + (item.tracking == 'CARDIO' ? '' : ' · ' + item.rest_seconds + 's rest')}"
             ></small>
@@ -271,10 +270,9 @@
             <input type="hidden" name="revision" th:value="${revision}" />
             <input type="hidden" name="day" th:value="${d.index}" />
             <input type="hidden" name="position" th:value="${i.index}" />
-            <label>
-              Exercise
-              <div th:replace="~{fragments/exercise-picker :: picker(null, ${item.id}, ${item.name})}"></div>
-            </label>
+            <div
+              th:replace="~{fragments/exercise-picker :: picker(${'draft-' + d.index + '-' + i.index}, 'Exercise', ${item.id}, ${item.name}, null)}"
+            ></div>
             <div th:replace="~{fragments/tracking :: plan(${item})}"></div>
             <button class="button secondary small" name="action" value="edit">Update draft</button>
           </form>

@@ -30,6 +30,12 @@ Spring Security protects POST forms with CSRF tokens. A user given a temporary p
 
 For schema details and migration rules, see [Data and migrations](data-and-migrations.md). For routines, sets, and sessions, see [Workout behavior](workouts.md).
 
+## Exercise selection
+
+Routine editors, import reviews, live workouts and past workout entries share `fragments/exercise-picker`. Past workout rows supply a field prefix for indexed form binding. Each result has separate selection and preview buttons. Only selection updates the exercise ID and dispatches `exercise-selected` for tracking suggestions.
+
+The authenticated `GET /exercise/{id}/preview` endpoint renders the exercise library overview without its tracking and workout forms. The shared page dialog loads this fragment on demand and cancels pending requests on close. Inspecting an exercise leaves the current form, draft revision and workout timers intact.
+
 ## Routine generation
 
 `RoutinePlanner` asks for editable preferences and focus labels before generating any exercises. The app checks model-proposed exclusions and inclusions against the request. It looks for inclusion cues within the same sentence as the movement and filters goal phrases such as “pull-up progression” from model-suggested requirements. For explicit lists such as “I want …” or “Include …”, the app also checks names through the shared fuzzy picker. It adds only normalized whole-name matches to the review, even when the model omits them. The original goal still guides exercise selection. It recognizes common English phrases for equipment, repeat policy, counts and ordered activities. The reviewed fields control generation. Unsupported phrasing can still require manual corrections.

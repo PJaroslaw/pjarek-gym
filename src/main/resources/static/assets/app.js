@@ -131,11 +131,39 @@ document.querySelectorAll('[data-finish-workout]').forEach((form) => {
   });
 });
 
+const showExercisePreview = async (id) => {
+  const previewDialog = document.querySelector('.exercise-preview');
+  const previewContent = previewDialog.querySelector('.exercise-preview-content');
+  const request = new AbortController();
+  previewDialog.addEventListener('close', () => request.abort(), { once: true });
+  previewContent.textContent = 'Loading exercise…';
+  previewDialog.showModal();
+  try {
+    const response = await fetch(`/exercise/${id}/preview`, {
+      signal: request.signal,
+      redirect: 'error',
+    });
+    if (!response.ok) throw new Error('Exercise unavailable');
+    const details = await response.text();
+    if (!request.signal.aborted) previewContent.innerHTML = details;
+  } catch {
+    if (!request.signal.aborted) previewContent.textContent = 'Could not load exercise details. Close and try again.';
+  }
+};
+
 const initExercisePicker = (picker) => {
   const search = picker.querySelector('.exercise-picker-search');
   const selected = picker.querySelector('input[type="hidden"]');
   const results = picker.querySelector('.exercise-picker-results');
   const currentExerciseId = search.form?.elements.namedItem('currentExerciseId')?.value;
+  const details = picker.querySelector('.exercise-details-link');
+
+  const updateDetails = (button, id, name) => {
+    button.hidden = !id;
+    button.dataset.previewId = id;
+    button.setAttribute('aria-label', `View details for ${name}`);
+  };
+
   let debounce;
   let activeRequest;
 
@@ -167,11 +195,16 @@ const initExercisePicker = (picker) => {
         const option = document.createElement('button');
         option.type = 'button';
         option.className = 'exercise-picker-option';
-        option.setAttribute('role', 'option');
         option.dataset.exerciseId = exercise.id;
         option.dataset.suggestion = exercise.suggestion;
         option.textContent = exercise.name;
-        results.append(option);
+        const row = document.createElement('div');
+        row.className = 'exercise-picker-result';
+        const preview = details.cloneNode();
+        preview.textContent = 'Details';
+        updateDetails(preview, exercise.id, exercise.name);
+        row.append(option, preview);
+        results.append(row);
       });
     } catch (error) {
       if (error.name !== 'AbortError') showMessage('Search failed. Please try again.');
@@ -197,25 +230,26 @@ const initExercisePicker = (picker) => {
   });
   search.addEventListener('input', () => {
     selected.value = '';
+    details.hidden = true;
     search.setCustomValidity('Search for and select an exercise.');
     queueSearch();
   });
   picker.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
+      event.preventDefault();
       search.focus();
       results.hidden = true;
       search.setAttribute('aria-expanded', 'false');
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (results.hidden) return queueSearch();
-      if (event.target === search) {
-        const options = results.querySelectorAll('.exercise-picker-option');
-        const next = event.key === 'ArrowDown' ? options[0] : options[options.length - 1];
-        next?.focus();
-      } else {
-        const next = event.key === 'ArrowDown' ? event.target.nextElementSibling : event.target.previousElementSibling;
-        (next || search).focus();
-      }
+      const selector = event.target.matches('.exercise-details-link')
+        ? '.exercise-details-link'
+        : '.exercise-picker-option';
+      const options = [...results.querySelectorAll(selector)];
+      const down = event.key === 'ArrowDown';
+      const index = event.target === search ? (down ? -1 : options.length) : options.indexOf(event.target);
+      (options[index + (down ? 1 : -1)] || search).focus();
     }
   });
   picker.addEventListener('click', (event) => {
@@ -223,6 +257,7 @@ const initExercisePicker = (picker) => {
     if (!option) return;
     search.value = option.textContent.trim();
     selected.value = option.dataset.exerciseId;
+    updateDetails(details, selected.value, search.value);
     picker.dispatchEvent(new CustomEvent('exercise-selected', { bubbles: true, detail: option.dataset.suggestion }));
     search.setCustomValidity('');
     results.hidden = true;
@@ -234,6 +269,9 @@ const initExercisePicker = (picker) => {
 document.querySelectorAll('[data-exercise-picker]').forEach(initExercisePicker);
 
 document.addEventListener('click', (event) => {
+  const trigger = event.target.closest('[data-preview-id]');
+  if (trigger) return showExercisePreview(trigger.dataset.previewId);
+  if (event.target.closest('.exercise-preview')) return;
   document.querySelectorAll('[data-exercise-picker]').forEach((picker) => {
     if (!picker.contains(event.target)) {
       picker.querySelector('.exercise-picker-results').hidden = true;
