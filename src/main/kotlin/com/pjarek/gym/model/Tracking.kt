@@ -16,8 +16,8 @@ enum class Tracking(val label: String, val bodyweight: Boolean = false) {
     val timed get() = this == TIMED || this == CARDIO
 
     companion object {
-        private val movement = Regex("""\b(pull ?ups?|chin ?ups?|push ?ups?|dips?|muscle ?ups?)\b""")
-        private val hold = Regex("""\b(planks?|dead hangs?|wall sits?|isometric|hold)\b""")
+        private val movement = Regex("""\b(pull ?ups?|chin ?ups?|chins|mixed grip chin|rope climbs?|inverted rows?|push ?ups?|dips?|muscle ?ups?)\b""")
+        private val hold = Regex("""\b(planks?|dead hangs?|wall sits?|battling ropes?|isometric|hold)\b""")
         private val endurance = Regex("""\b(treadmill|jogging|running|cycling|bicycling|elliptical|rowing machine|stationary bike)\b""")
 
         fun suggest(exercise: Map<String, Any?>): Tracking {

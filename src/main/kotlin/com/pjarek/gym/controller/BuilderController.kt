@@ -1,11 +1,14 @@
 package com.pjarek.gym.controller
 
+import com.pjarek.gym.model.SessionSpec
 import com.pjarek.gym.model.TrainingBrief
 import com.pjarek.gym.model.TrainingDraft
 import com.pjarek.gym.service.BuilderSession
 import com.pjarek.gym.service.DraftEditor
+import com.pjarek.gym.service.DraftSnapshot
 import com.pjarek.gym.service.PlanInput
 import com.pjarek.gym.service.PlanningFailure
+import com.pjarek.gym.service.RoutineImport
 import com.pjarek.gym.service.RoutinePlanner
 import com.pjarek.gym.service.UserAccess
 import java.util.UUID
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.multipart.MultipartFile
 import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
@@ -27,6 +31,7 @@ class BuilderController(
     private val session: BuilderSession,
     private val access: UserAccess,
     private val planner: RoutinePlanner,
+    private val importer: RoutineImport,
     private val editor: DraftEditor
 ) {
     private fun owner(user: UserDetails): UUID {
@@ -38,10 +43,21 @@ class BuilderController(
     fun builder(@AuthenticationPrincipal user: UserDetails, model: Model): String {
         val state = session.current(owner(user))
         val draft = state.draft
+        model.addAttribute("provider", importer.provider)
+        model.addAttribute("images", importer.supportsImages)
         model.addAttribute("revision", state.revision)
-        model.addAttribute("brief", draft?.brief)
+        model.addAttribute("pendingImport", state.pendingImport)
+        val review = model.getAttribute("review") as? TrainingBrief ?: draft?.brief
+        model.addAttribute("brief", review)
+        model.addAttribute("sessions", review?.let { brief ->
+            brief.sessions.ifEmpty { List(brief.days) { SessionSpec(draft?.days?.getOrNull(it)?.name.orEmpty().take(80), brief.minutes) } }
+        })
+        model.addAttribute("locked", draft?.days.orEmpty().any { day -> day.items.any { it.locked } })
         model.addAttribute("days", draft?.days.orEmpty().map { day ->
-            mapOf("name" to day.name, "minutes" to day.minutes, "items" to day.items.map(editor::view))
+            mapOf("name" to day.name, "minutes" to day.minutes, "warmup" to day.warmupMinutes,
+                "transition" to day.transitionSeconds,
+                "sets" to day.items.filterNot { it.plan.tracking.timed }.sumOf { it.plan.sets },
+                "items" to day.items.map(editor::view))
         })
         return "builder"
     }
@@ -49,17 +65,29 @@ class BuilderController(
     @PostMapping("/routines/builder")
     fun change(@AuthenticationPrincipal user: UserDetails, @RequestParam revision: UUID, @RequestParam action: String,
                @RequestParam params: Map<String, String>, @ModelAttribute fields: PlanInput, errors: BindingResult,
-               redirect: RedirectAttributes): String {
+               @RequestParam(name = "exerciseId", required = false) selections: List<String>?,
+               @RequestParam(required = false) source: MultipartFile?, redirect: RedirectAttributes): String {
         val owner = owner(user)
+        var pending: TrainingBrief? = null
         var next = "redirect:/routines/builder"
         try {
             require(!errors.hasErrors()) { "Check the plan fields." }
-            session.update(owner, revision) { draft ->
-                when (action) {
+            session.update(owner, revision) { state ->
+                val draft = state.draft
+                val review = state.pendingImport
+                require(review == null || action in setOf("match", "reset")) { "Review the imported exercises first." }
+                val updated = when (action) {
                     "interpret" -> TrainingDraft(planner.interpret(params["request"].orEmpty().trim()), emptyList())
+                    "import" -> {
+                        val parsed = importer.read(requireNotNull(source) { "Choose a routine document." })
+                        if (parsed.choices.isNotEmpty()) return@update DraftSnapshot(owner, pendingImport = parsed)
+                        importer.preview(owner, parsed)
+                    }
+                    "match" -> importer.preview(owner, requireNotNull(review) { "Import a routine first." }, selections.orEmpty())
                     "reset" -> null
                     "generate" -> {
-                        val brief = params.brief()
+                        val brief = params.brief(draft?.brief)
+                        pending = brief
                         val change = params["change"].orEmpty().trim()
                         planner.generate(owner, brief, draft, change = change)
                     }
@@ -74,10 +102,13 @@ class BuilderController(
                     }
                     else -> throw IllegalArgumentException("Unknown builder action.")
                 }
+                DraftSnapshot(owner, updated)
             }
         } catch (error: IllegalArgumentException) {
+            pending?.let { redirect.addFlashAttribute("review", it) }
             redirect.addFlashAttribute("errorMessage", error.message)
         } catch (error: PlanningFailure) {
+            pending?.let { redirect.addFlashAttribute("review", it) }
             redirect.addFlashAttribute("errorMessage", error.message)
         }
         return next
@@ -85,9 +116,22 @@ class BuilderController(
 
     private fun Map<String, String>.index(key: String) = requireNotNull(get(key)?.toIntOrNull()) { "Check $key." }
 
-    private fun Map<String, String>.brief() = TrainingBrief(
-        get("request").orEmpty().trim(), get("name").orEmpty().trim(), index("days"), index("minutes"), index("count"),
-        get("equipment").orEmpty().trim(), get("exclude").orEmpty().trim(), get("include").orEmpty().trim(),
-        get("unique") == "true"
-    )
+    private fun Map<String, String>.brief(previous: TrainingBrief?): TrainingBrief {
+        val days = index("days")
+        require(days in 1..7) { "Choose 1–7 sessions." }
+        val sessions = List(days) { i ->
+            val kind = get("kind$i").orEmpty()
+            val minutes = index("minutes$i")
+            val minimum = if (kind == "cardio") minutes else if (get("minimum$i").isNullOrBlank()) 0 else index("minimum$i")
+            val focus = get("focus$i").orEmpty().trim()
+            val original = previous?.sessions?.getOrNull(i)
+            val suggested = original?.suggestedFocus == true && original.focus == focus
+            SessionSpec(focus, minutes, minimum, get("required$i").orEmpty().trim().lowercase(), kind, suggested)
+        }
+        return TrainingBrief(
+            get("request").orEmpty().trim(), get("name").orEmpty().trim(), days, sessions.maxOf { it.minutes }, index("count"),
+            get("equipment").orEmpty().trim(), get("exclude").orEmpty().trim(), get("include").orEmpty().trim(),
+            get("unique") == "true", get("personalize") == "true", index("minVisits"), index("maxVisits"), sessions
+        )
+    }
 }

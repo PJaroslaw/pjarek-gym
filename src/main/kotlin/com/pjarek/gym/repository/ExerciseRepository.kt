@@ -47,6 +47,17 @@ class ExerciseRepository(private val jdbc: NamedParameterJdbcTemplate) {
         "SELECT count(*) FROM exercise WHERE id=:id AND active=TRUE", mapOf("id" to id), Int::class.java
     ) == 1
 
+    fun recentMovements(owner: UUID): Set<Long> = jdbc.query(
+        """SELECT we.exercise_id
+            FROM workout w JOIN workout_exercise we ON we.workout_id=w.id
+            WHERE w.owner_id=:owner AND w.status='COMPLETED'
+              AND w.completed_at >= now() - interval '90 days'
+              AND EXISTS (SELECT 1 FROM workout_set s WHERE s.workout_exercise_id=we.id)
+            GROUP BY we.exercise_id
+            ORDER BY count(DISTINCT w.id) DESC, max(w.completed_at) DESC, we.exercise_id LIMIT 20""",
+        mapOf("owner" to owner), { rs, _ -> rs.getLong("exercise_id") }
+    ).toSet()
+
     fun preferences(owner: UUID): Map<Long, Tracking> = jdbc.query(
         "SELECT exercise_id,tracking FROM exercise_preference WHERE owner_id=:owner", mapOf("owner" to owner),
         { rs, _ -> rs.getLong("exercise_id") to Tracking.valueOf(rs.getString("tracking")) }
@@ -68,7 +79,7 @@ class ExerciseRepository(private val jdbc: NamedParameterJdbcTemplate) {
     }
 
     fun library(): List<Map<String, Any?>> = jdbc.query(
-        "SELECT e.id,e.name,e.category,e.equipment,e.primary_muscles,e.source_id FROM exercise e WHERE e.active=TRUE ORDER BY e.name LIMIT 200",
+        "SELECT e.id,e.name,e.category,e.equipment,e.primary_muscles,e.difficulty,e.mechanic,e.source_id FROM exercise e WHERE e.active=TRUE ORDER BY e.name LIMIT 200",
         emptyMap<String, Any>(), rows
     )
 
@@ -77,7 +88,7 @@ class ExerciseRepository(private val jdbc: NamedParameterJdbcTemplate) {
 
     fun searchLibrary(query: String, terms: List<String>): List<Map<String, Any?>> =
         search(query, terms, listOf("e.name", "e.primary_muscles", "e.equipment"),
-            "e.id,e.name,e.category,e.equipment,e.primary_muscles,e.source_id", 200)
+            "e.id,e.name,e.category,e.equipment,e.primary_muscles,e.difficulty,e.mechanic,e.source_id", 200)
 
     private fun search(query: String, terms: List<String>, fields: List<String>, columns: String, limit: Int): List<Map<String, Any?>> {
         val parameters = mutableMapOf<String, Any>()
