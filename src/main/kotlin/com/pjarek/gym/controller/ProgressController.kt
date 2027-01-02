@@ -44,4 +44,12 @@ class ProgressController(
         }
         return "progress-exercises"
     }
+
+    @GetMapping("/progress/muscles")
+    fun muscles(@AuthenticationPrincipal user: UserDetails, model: Model, @RequestParam(defaultValue = "8") weeks: Int): String {
+        val range = ProgressRange(weeks)
+        model.addAttribute("range", range)
+        model.addAttribute("muscles", progress.muscles(access.userId(user), range))
+        return "progress-muscles"
+    }
 }

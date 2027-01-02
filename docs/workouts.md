@@ -70,6 +70,12 @@ Open **Exercises** from Progress or **View my progress** from exercise details. 
 - **Bodyweight** shows best set and total reps. Compare added weight and machine assistance at equal reps. Less assistance plots higher. Each band label has its own rep record. Pullups, Band Assisted Pull-Up and Weighted Pull Ups share a timeline, with the original exercise and mode retained.
 - **Timed** shows the longest hold and total time. **Cardio** shows total duration, recorded distance and fastest individual pace in minutes per kilometre. A faster pace plots higher. An activity without distance contributes only to duration.
 
+### Muscle breakdown
+
+**Muscles** groups logged sets by the exercise's primary muscles. It includes timed holds and sets with at least one rep. Cardio and zero-rep attempts are excluded. Each primary muscle gets one count per set, so totals may overlap across muscles. Secondary muscles are excluded. Exercises without a primary muscle appear under **Unclassified**.
+
+Expand a muscle to see sets by week, workouts, distinct training days, the last training date in the period and the exercises that contributed. Select an exercise to see its trends over the same period.
+
 ## Past workouts
 
 Select a completion date in **History**, choose a routine day or **Ad hoc workout**, and select **Log past workout**. The date and time are editable. Use the server time zone shown on the form, including for sessions that crossed midnight. The finish time must exist in that zone and cannot be in the future. Enter the workout duration in whole minutes, excluding pauses.

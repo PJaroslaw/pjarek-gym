@@ -1,0 +1,49 @@
+<main xmlns:th="http://www.thymeleaf.org" class="progress-page">
+  <div th:replace="~{fragments/progress-heading :: heading('muscles')}"></div>
+  <h2>Sets by primary muscle</h2>
+  <p>
+    Expand a muscle to see training frequency and exercises. Each set counts once for each primary muscle. Cardio is on
+    the Overview tab.
+  </p>
+  <section class="panel">
+    <p th:if="${#lists.isEmpty(muscles)}">No strength or timed sets in completed workouts for this period.</p>
+    <details class="muscle" th:each="m : ${muscles}">
+      <summary>
+        <span>
+          <span class="muscle-total">
+            <b th:text="${m.name}"></b>
+            <span th:text="${m.sets == 1 ? '1 set' : m.sets + ' sets'}"></span>
+          </span>
+          <span class="muscle-meter"><span th:style="|width:${100.0 * m.sets / muscles[0].sets}%|"></span></span>
+        </span>
+      </summary>
+      <div class="muscle-detail">
+        <small>
+          <span th:text="${m.sessions == 1 ? '1 workout' : m.sessions + ' workouts'}"></span>
+          ·
+          <span th:text="${m.days == 1 ? '1 day' : m.days + ' days'}"></span>
+          · Last trained
+          <span th:text="${m.lastTrained}"></span>
+        </small>
+        <div class="muscle-weeks" role="group" aria-label="Sets per week, starting Monday">
+          <div th:each="w : ${m.weeks}">
+            <small th:text="${w.date}"></small>
+            <b th:text="${w.sets}"></b>
+          </div>
+        </div>
+        <a
+          class="progress-entry"
+          th:each="e : ${m.exercises}"
+          th:href="@{/progress/exercises(weeks=${range.weeks},exerciseId=${e.id})}"
+        >
+          <span>
+            <b th:text="${e.name}"></b>
+            <small th:text="${e.modes}"></small>
+          </span>
+          <b th:text="${e.sets == 1 ? '1 set' : e.sets + ' sets'}"></b>
+          <span aria-hidden="true">›</span>
+        </a>
+      </div>
+    </details>
+  </section>
+</main>

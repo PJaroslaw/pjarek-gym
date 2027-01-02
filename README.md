@@ -16,7 +16,7 @@ Existing routines and workout history keep their recorded reps and weights. To s
 
 ## Explore your progress
 
-Open **Progress** for four or eight weeks of training. Select a week to inspect its workouts and switch between workout time, lifted volume and cardio. The dashboard shows all-time completed training time. Use **Exercises** in Progress to compare recent sets with personal records.
+Open **Progress** for four or eight weeks of training. Select a week to inspect its workouts and switch between workout time, lifted volume and cardio. The dashboard shows all-time completed training time. Use **Exercises** in Progress to compare recent sets with personal records. Open **Muscles** for weekly set counts and training frequency.
 
 ## Log a past workout
 

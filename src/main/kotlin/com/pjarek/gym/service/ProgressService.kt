@@ -1,5 +1,9 @@
 package com.pjarek.gym.service
 
+import com.pjarek.gym.model.MuscleExercise
+import com.pjarek.gym.model.MuscleProgress
+import com.pjarek.gym.model.MuscleWeek
+import com.pjarek.gym.model.MuscleWork
 import com.pjarek.gym.model.ProgressRange
 import com.pjarek.gym.model.ProgressSession
 import com.pjarek.gym.model.ProgressWeek
@@ -14,6 +18,11 @@ import org.springframework.stereotype.Service
 
 @Service
 class ProgressService(private val repository: ProgressRepository, private val calendar: WorkoutCalendar) {
+    fun muscles(owner: UUID, range: ProgressRange): List<MuscleProgress> {
+        val work = repository.muscleWork(owner, calendar.boundary(range.start), calendar.boundary(range.today.plusDays(1)))
+        return muscleProgress(range, work)
+    }
+
     fun overview(owner: UUID, range: ProgressRange, unit: String, metric: String, week: Int?): WeeklyProgress {
         val sessions = repository.sessions(owner, calendar.boundary(range.start), calendar.boundary(range.today.plusDays(1)))
         return weeklyProgress(range, sessions, unit, metric, week)
@@ -54,4 +63,27 @@ internal fun weeklyProgress(range: ProgressRange, sessions: List<ProgressSession
     }
     return WeeklyProgress(sessions.size, progressTime(sessions.sumOf { it.elapsed }), progressTime(sessions.sumOf { it.cardio }),
         progressWeight(sessions.sumOf { it.volume }, unit), weeks, selected, metric)
+}
+
+internal fun muscleProgress(range: ProgressRange, work: List<MuscleWork>): List<MuscleProgress> {
+    val groups = mutableMapOf<String, MutableList<MuscleWork>>()
+    for (row in work) {
+        val muscles = row.primary.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
+        for (muscle in muscles.ifEmpty { listOf("unclassified") }) {
+            groups.getOrPut(muscle) { mutableListOf() }.add(row)
+        }
+    }
+    return groups.map { (name, rows) ->
+        val counts = IntArray(range.weeks)
+        for (row in rows) counts[ChronoUnit.WEEKS.between(range.start, row.day).toInt()] += row.sets
+        val weeks = counts.mapIndexed { index, count ->
+            MuscleWeek(range.start.plusWeeks(index.toLong()).progressDate(), count)
+        }
+        val exercises = rows.groupBy { it.exerciseId }.map { (id, movements) ->
+            val modes = movements.map { it.tracking.label }.distinct().sorted().joinToString(" · ")
+            MuscleExercise(id, movements.first().name, modes, movements.sumOf { it.sets })
+        }.sortedWith(compareByDescending<MuscleExercise> { it.sets }.thenBy { it.name })
+        MuscleProgress(name.replaceFirstChar { it.uppercase() }, counts.sum(), rows.distinctBy { it.workout }.size,
+            rows.distinctBy { it.day }.size, rows.maxOf { it.day }.progressDate(), weeks, exercises)
+    }.sortedWith(compareByDescending<MuscleProgress> { it.sets }.thenBy { it.name })
 }

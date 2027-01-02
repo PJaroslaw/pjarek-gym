@@ -1,5 +1,5 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="heading(tab)">
-  <link rel="stylesheet" href="/assets/progress.css?v=2" />
+  <link rel="stylesheet" href="/assets/progress.css?v=3" />
   <div class="progress-heading">
     <div>
       <h1>Progress</h1>
@@ -8,7 +8,7 @@
     <nav class="progress-switch" aria-label="Time range">
       <a
         th:each="n : ${ {4,8} }"
-        th:href="${tab == 'overview'} ? @{/progress(weeks=${n},metric=${report.metric})} : @{/progress/exercises(weeks=${n},exerciseId=${exercise?.id})}"
+        th:href="${tab == 'overview'} ? @{/progress(weeks=${n},metric=${report.metric})} : (${tab == 'muscles'} ? @{/progress/muscles(weeks=${n})} : @{/progress/exercises(weeks=${n},exerciseId=${exercise?.id})})"
         th:aria-current="${n == range.weeks ? 'true' : null}"
         th:aria-label="|${n} weeks|"
         th:text="|${n}W|"
@@ -19,6 +19,9 @@
     <a th:href="@{/progress(weeks=${range.weeks})}" th:aria-current="${tab == 'overview' ? 'page' : null}">Overview</a>
     <a th:href="@{/progress/exercises(weeks=${range.weeks})}" th:aria-current="${tab == 'exercises' ? 'page' : null}">
       Exercises
+    </a>
+    <a th:href="@{/progress/muscles(weeks=${range.weeks})}" th:aria-current="${tab == 'muscles' ? 'page' : null}">
+      Muscles
     </a>
   </nav>
 </th:block>
