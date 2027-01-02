@@ -24,7 +24,7 @@ Templates live in `src/main/resources/templates`. Page templates compose fragmen
 
 ## Progress
 
-`ProgressController` loads the signed-in user's completed sessions through `ProgressService` and `ProgressRepository`. Calendar boundaries use the same time zone as History. Weekly reporting aggregates measurements per workout before summing elapsed seconds. Selectable server-rendered columns link to their week and work without scripts.
+`ProgressController` loads the signed-in user's completed sessions through `ProgressService` and `ProgressRepository`. Calendar boundaries use the same time zone as History. Weekly reporting groups measurements by workout before counting sessions or summing elapsed seconds. **Sessions** is the default metric. Cardio-only workouts contribute one segment each, regardless of interval count. The chart uses one scale for the axis and bar heights, with volume converted to the preferred unit before scaling. Selectable server-rendered columns link to their week and work without scripts.
 
 `ExerciseProgressService` compares the signed-in user’s completed sets by exercise ID, recorded tracking mode, band label and, for assistance or added weight, reps. Related pull-up entries use explicit catalog source IDs for the combined log. Similar names never merge records. The service computes all-time records and renders in-range points server-side.
 

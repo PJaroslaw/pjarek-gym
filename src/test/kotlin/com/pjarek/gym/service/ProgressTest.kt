@@ -16,6 +16,39 @@ class ProgressTest {
     private val run = ProgressSession(UUID.randomUUID(), "Run", range.start, 1800, 1700, BigDecimal.ZERO, true)
 
     @Test
+    fun `sessions count workouts regardless of duration and split mixed from cardio only`() {
+        val mixed = run.copy(id = UUID.randomUUID(), cardioOnly = false, elapsed = 7200)
+        val strength = mixed.copy(id = UUID.randomUUID(), cardio = 0)
+        val result = weeklyProgress(range, listOf(run, mixed, strength, run.copy(day = range.today)), "KG", "sessions", 0)
+        assertEquals(listOf("0", "1", "2", "3"), result.ticks)
+        assertEquals(listOf("3", "–", "–", "1"), result.weeks.map { it.barLabel })
+        assertEquals("3 sessions", result.current.value)
+        assertEquals(100.0, result.current.height)
+        assertEquals(100.0 / 3, result.current.cardioShare)
+        assertEquals("1 session", result.weeks.last().value)
+        assertEquals(100.0 / 3, result.weeks.last().height)
+        assertEquals(100.0, result.weeks.last().cardioShare)
+        assertThrows(IllegalArgumentException::class.java) { weeklyProgress(range, listOf(run), "KG", "invalid", null) }
+    }
+
+    @Test
+    fun `weekly scales round up to whole steps with readable totals and no phantom workouts`() {
+        val sessions = weeklyScale("sessions", 7.toBigDecimal())
+        assertEquals(listOf("0", "2", "4", "6", "8"), sessions.ticks)
+        assertEquals(87.5, sessions.height(7.toBigDecimal()))
+        val time = weeklyProgress(range, listOf(run.copy(elapsed = 11580)), "KG", "time", null)
+        assertEquals(listOf("0", "1h", "2h", "3h", "4h"), time.ticks)
+        assertEquals("3:13", time.current.barLabel)
+        val cardio = weeklyProgress(range, listOf(run.copy(cardio = 0)), "KG", "cardio", null)
+        assertEquals("0", cardio.current.barLabel)
+        assertEquals(0.0, cardio.current.height)
+        val volume = weeklyProgress(range, listOf(run.copy(volume = 1000.toBigDecimal())), "LB", "volume", null)
+        assertEquals("2.2k", volume.current.barLabel)
+        assertEquals("2204.5 lb", volume.current.value)
+        assertEquals("2.5k", volume.ticks.last())
+    }
+
+    @Test
     fun `weeks cross year boundaries and distinguish no weight from no session`() {
         assertEquals(LocalDate.of(2026, 12, 7), range.start)
         val result = weeklyProgress(range, listOf(run), "KG", "volume", null)

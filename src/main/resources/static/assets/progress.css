@@ -98,9 +98,33 @@
   margin: 18px 0 4px;
   overflow-wrap: anywhere;
 }
+.progress-switch.weekly-metrics {
+  display: grid;
+  grid-template-columns: 1.25fr 0.85fr 1.05fr 1fr;
+  gap: 4px;
+}
+.progress-switch.weekly-metrics a {
+  padding: 0 2px;
+  min-width: 0;
+}
 .weekly-bars {
+  --plot-height: 160px;
   display: flex;
-  margin: 22px 0 16px;
+  margin: 38px 0 16px;
+  font-variant-numeric: tabular-nums;
+}
+.weekly-axis {
+  display: flex;
+  flex-direction: column-reverse;
+  height: var(--plot-height);
+  justify-content: space-between;
+  text-align: right;
+  padding-right: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.weekly-axis span {
+  line-height: 0;
 }
 .weekly-bars a {
   flex: 1;
@@ -121,19 +145,26 @@
   font-weight: 700;
 }
 .weekly-plot {
+  position: relative;
   display: flex;
-  height: 145px;
+  height: var(--plot-height);
   align-items: end;
   justify-content: center;
-  border-bottom: 1px solid var(--line);
-  background: repeating-linear-gradient(
-    to top,
-    transparent 0 calc(33.33% - 1px),
-    var(--line) calc(33.33% - 1px) 33.33%
-  );
+  background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% calc(100% / var(--intervals));
+  box-shadow: inset 0 -1px var(--line);
+}
+.weekly-total {
+  position: absolute;
+  bottom: calc(var(--height) + 4px);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--panel);
 }
 .weekly-bar {
+  position: relative;
   display: block;
+  height: var(--height);
   width: 68%;
   max-width: 56px;
   min-height: 2px;
@@ -146,13 +177,15 @@
   display: block;
   background: var(--aqua);
 }
+.weekly-bars[data-metric='sessions'] .weekly-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent calc(100% - 1px), var(--panel) 1px) 0 0 / 100% calc(100% / var(--count));
+}
 a[aria-current] .weekly-bar,
 a:hover .weekly-bar {
   opacity: 1;
-}
-.weekly-zero {
-  margin-bottom: 5px;
-  font-size: 15px;
 }
 .weekly-key {
   font-size: 13px;
@@ -212,7 +245,12 @@ a:hover .weekly-bar {
   .progress-page small {
     font-size: 12px;
   }
-  .weekly-bars a {
+  .weekly-total {
+    font-size: 10px;
+    letter-spacing: -0.03em;
+  }
+  .weekly-bars a,
+  .weekly-axis {
     font-size: 11px;
   }
 }

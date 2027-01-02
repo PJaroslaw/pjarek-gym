@@ -43,13 +43,14 @@ data class ProgressSession(
 }
 
 data class ProgressWeek(
-    val date: String, val period: String, val value: String, val height: Double,
+    val date: String, val period: String, val value: String, val barLabel: String, val height: Double,
     val cardioShare: Double, val sessions: List<ProgressSession>
 )
 
 data class WeeklyProgress(
     val sessions: Int, val duration: String, val cardio: String, val volume: String,
-    val weeks: List<ProgressWeek>, val selected: Int, val metric: String
+    val weeks: List<ProgressWeek>, val selected: Int, val metric: String,
+    val heading: String, val ticks: List<String>
 ) {
     val current get() = weeks[selected]
 }

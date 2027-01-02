@@ -8,6 +8,7 @@ import com.pjarek.gym.model.ProgressRange
 import com.pjarek.gym.model.ProgressSession
 import com.pjarek.gym.model.ProgressWeek
 import com.pjarek.gym.model.WeeklyProgress
+import com.pjarek.gym.model.WeightUnits
 import com.pjarek.gym.model.muscleNames
 import com.pjarek.gym.model.progressDate
 import com.pjarek.gym.model.progressTime
@@ -32,38 +33,47 @@ class ProgressService(private val repository: ProgressRepository, private val ca
 
 internal fun weeklyProgress(range: ProgressRange, sessions: List<ProgressSession>, unit: String,
                             metric: String, week: Int?): WeeklyProgress {
-    require(metric in setOf("time", "volume", "cardio"))
+    val heading = when (metric) {
+        "sessions" -> "Weekly sessions"
+        "time" -> "Weekly training time"
+        "volume" -> "Weekly volume (${unit.lowercase()})"
+        "cardio" -> "Weekly cardio time"
+        else -> throw IllegalArgumentException("Unknown weekly metric")
+    }
     val groups = sessions.groupBy { ChronoUnit.WEEKS.between(range.start, it.day).toInt() }
     val selected = week ?: groups.keys.maxOrNull() ?: (range.weeks - 1)
     require(selected in 0 until range.weeks)
     val totals = List(range.weeks) { index ->
         val entries = groups[index].orEmpty()
         when (metric) {
-            "volume" -> entries.sumOf { it.volume }
+            "sessions" -> entries.size.toBigDecimal()
+            "volume" -> WeightUnits.fromKilograms(entries.sumOf { it.volume }, unit)
             "cardio" -> entries.sumOf { it.cardio }.toBigDecimal()
             else -> entries.sumOf { it.elapsed }.toBigDecimal()
         }
     }
-    val peak = totals.max().toDouble()
+    val scale = weeklyScale(metric, totals.max())
     val weeks = totals.mapIndexed { index, total ->
         val start = range.start.plusWeeks(index.toLong())
         val last = minOf(start.plusDays(6), range.today)
         val entries = groups[index].orEmpty()
         val share = when {
             total.signum() == 0 || metric == "volume" -> 0.0
+            metric == "sessions" -> 100.0 * entries.count { it.cardioOnly } / entries.size
             metric == "cardio" -> 100.0
             else -> 100.0 * entries.filter { it.cardioOnly }.sumOf { it.elapsed } / total.toDouble()
         }
         val label = when {
             entries.isEmpty() -> "No workouts"
-            metric == "volume" -> progressWeight(total, unit)
+            metric == "sessions" -> if (entries.size == 1) "1 session" else "${entries.size} sessions"
+            metric == "volume" -> "${total.stripTrailingZeros().toPlainString()} ${unit.lowercase()}"
             else -> progressTime(total.toLong())
         }
         ProgressWeek(start.progressDate(), "${start.progressDate()} – ${last.progressDate()}", label,
-            if (peak == 0.0) 0.0 else 100.0 * total.toDouble() / peak, share, entries)
+            if (entries.isEmpty()) "–" else scale.label(total), scale.height(total), share, entries)
     }
     return WeeklyProgress(sessions.size, progressTime(sessions.sumOf { it.elapsed }), progressTime(sessions.sumOf { it.cardio }),
-        progressWeight(sessions.sumOf { it.volume }, unit), weeks, selected, metric)
+        progressWeight(sessions.sumOf { it.volume }, unit), weeks, selected, metric, heading, scale.ticks)
 }
 
 internal fun muscleProgress(range: ProgressRange, work: List<MuscleWork>): List<MuscleProgress> {

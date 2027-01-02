@@ -21,7 +21,7 @@ class ProgressController(
 ) {
     @GetMapping("/progress")
     fun overview(@AuthenticationPrincipal user: UserDetails, model: Model,
-                 @RequestParam(defaultValue = "8") weeks: Int, @RequestParam(defaultValue = "time") metric: String,
+                 @RequestParam(defaultValue = "8") weeks: Int, @RequestParam(defaultValue = "sessions") metric: String,
                  @RequestParam(required = false) week: Int?): String {
         val range = ProgressRange(weeks)
         model.addAttribute("range", range)

@@ -60,7 +60,9 @@ The workout page shows completed sets separately from the next set to log. Exerc
 
 The dashboard totals elapsed time across completed workouts. **Progress** shows the current week so far and the preceding three or seven weeks. Weeks start on Monday in the calendar time zone. A past workout belongs to the week it finished. The latest week with workouts opens first.
 
-Select a week to open individual workout summaries. **Time** counts each workout once, splitting cardio-only sessions from the rest. **Cardio** adds recorded activity durations, including intervals inside mixed sessions. These can differ from elapsed session time. **Volume** counts reps multiplied by external weight in your preferred unit. A zero means you trained without logging that metric. A dash means there were no completed workouts.
+**Sessions** opens by default. Each segment represents one completed workout, even if you trained twice on the same day. Green segments count strength and mixed sessions. Teal segments count cardio-only sessions. The vertical scale uses whole sessions.
+
+Select a week to open individual workout summaries. Switching metrics keeps that week selected. **Time** uses elapsed workout time, splitting cardio-only sessions from the rest. **Cardio** adds recorded activity durations, including intervals inside mixed sessions. These can differ from elapsed session time. **Volume** counts reps multiplied by external weight in your preferred unit. The labels above the bars abbreviate large weights (2.5k means 2,500) and show hours and minutes as h:mm. Select a week to see its full total. A zero means you trained without logging that metric. A dash means there were no completed workouts.
 
 ### Exercise trends
 
