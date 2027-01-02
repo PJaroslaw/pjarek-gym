@@ -11,9 +11,9 @@
     <div class="detail-copy">
       <span class="eyebrow" th:text="${exercise.category}">CATEGORY</span>
       <h1 th:text="${exercise.name}">Exercise</h1>
-      <div class="chips">
-        <span th:text="${exercise.equipment}">Equipment</span>
-        <span th:text="${exercise.primary_muscles}">Muscles</span>
+      <div class="exercise-metadata">
+        <span class="equipment" th:if="${!#strings.isEmpty(exercise.equipment)}" th:text="${exercise.equipment}"></span>
+        <span th:replace="~{fragments/exercises :: muscles(${exercise})}"></span>
       </div>
       <a
         class="text-link"

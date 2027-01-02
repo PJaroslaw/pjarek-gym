@@ -66,4 +66,24 @@ class ProgressIntegrationTest : IntegrationTestSupport() {
         assertFalse("Green · Best set" in other || "Pull day" in other || "All-time best" in other)
         mockMvc.perform(get("/progress/exercises?exerciseId=-1").with(athlete)).andExpect(status().isNotFound)
     }
+
+    @Test
+    fun `muscles count successful strength and timed work within the owned range`() {
+        val path = "/progress/muscles?weeks=4"
+        assertTrue("No strength or timed sets" in page(path))
+        val item = movement(session("Mixed"), "Pullups")
+        val hold = movement(session("Holds"), "Plank")
+        val earlier = movement(session("Past", LocalDate.now().minusWeeks(5)), "Dumbbell Bench Press")
+        jdbc.update("""INSERT INTO workout_set(workout_exercise_id,set_number,tracking,reps,duration_seconds)
+            VALUES (?,1,'BODYWEIGHT',4,NULL),(?,2,'BODYWEIGHT',0,NULL),(?,3,'CARDIO',NULL,600),
+                   (?,1,'TIMED',NULL,20),(?,1,'BODYWEIGHT',10,NULL)""",item,item,item,hold,earlier)
+        val report = page(path)
+        assertTrue("Pullups" in report && "Plank" in report && "Lats" in report && "Abdominals" in report)
+        assertTrue("/progress/exercises?weeks=4" in report && "1 set" in report)
+        assertFalse("Dumbbell Bench Press" in report || "2 sets" in report || "3 sets" in report)
+        assertTrue("Dumbbell Bench Press" in page("/progress/muscles?weeks=8"))
+        val other = mockMvc.perform(get(path).with(user("integration-admin"))).andExpect(status().isOk).andReturn().response.contentAsString
+        assertFalse("Pullups" in other || "Plank" in other)
+        mockMvc.perform(get("/progress/muscles?weeks=-1").with(athlete)).andExpect(status().is3xxRedirection)
+    }
 }

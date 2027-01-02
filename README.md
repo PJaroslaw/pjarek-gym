@@ -4,7 +4,7 @@ A self hosted gym log built with Kotlin, Spring Boot, Thymeleaf, HTMX, and Postg
 
 ## Add or replace exercises during a workout
 
-Start an ad hoc workout or a routine day and type at least two characters in **Search exercises**. Try `bench press dumbbel` to find **Dumbbell Bench Press**. Tap **Details** beside a result to check the movement. Tap its name to select it, then **＋ Add** to open it. **View details** lets you check your selection before submitting. These previews also work in routine editors, import reviews and past workouts. The **＋ Add exercise** shortcut at the top takes you back to search.
+Start an ad hoc workout or a routine day and type at least two characters in **Search exercises**. Try `bench press dumbbel` to find **Dumbbell Bench Press**. Tap **Details** beside a result to check the movement and its primary and secondary muscles. Tap its name to select it, then **＋ Add** to open it. **View details** lets you check your selection before submitting. These previews also work in routine editors, import reviews and past workouts. The **＋ Add exercise** shortcut at the top takes you back to search.
 
 To swap a movement before logging its first set, open **Replace exercise** under its name, search for an alternative, select it and tap **Replace**. The replacement stays in the same position for this workout only. Your saved routine stays unchanged.
 
@@ -16,7 +16,7 @@ Existing routines and workout history keep their recorded reps and weights. To s
 
 ## Explore your progress
 
-Open **Progress** for four or eight weeks of training. Select a week to inspect its workouts and switch between workout time, lifted volume and cardio. The dashboard shows all-time completed training time. Use **Exercises** in Progress to compare recent sets with personal records.
+Open **Progress** for four or eight weeks of training. Select a week to inspect its workouts and switch between workout time, lifted volume and cardio. The dashboard shows all-time completed training time. Use **Exercises** in Progress to compare recent sets with personal records. Open **Muscles** for weekly set counts and training frequency.
 
 ## Log a past workout
 

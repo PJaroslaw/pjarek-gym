@@ -2,9 +2,21 @@
   <a class="exercise-row" th:each="e : ${exercises}" th:href="@{/exercise/{id}(id=${e.id})}">
     <span>
       <strong th:text="${e.name}">Exercise</strong>
-      <small th:text="${e.primary_muscles} + ' · ' + ${e.equipment}">Muscles</small>
+      <small th:if="${!#strings.isEmpty(e.equipment)}" th:text="${e.equipment}">Equipment</small>
+      <span th:replace="~{fragments/exercises :: muscles(${e})}"></span>
     </span>
     <span class="arrow">›</span>
   </a>
   <p class="muted" th:if="${#lists.isEmpty(exercises)}">No exercises found.</p>
+</th:block>
+
+<th:block th:fragment="muscles(movement)">
+  <span class="muscle-group primary-muscles" th:unless="${#lists.isEmpty(movement.primary)}">
+    <span class="muscle-label">Primary muscles</span>
+    <span class="muscle-chip" th:each="muscle : ${movement.primary}" th:text="${muscle}"></span>
+  </span>
+  <span class="muscle-group secondary-muscles" th:unless="${#lists.isEmpty(movement.secondary)}">
+    <span class="muscle-label">Secondary muscles</span>
+    <span class="muscle-chip" th:each="muscle : ${movement.secondary}" th:text="${muscle}"></span>
+  </span>
 </th:block>

@@ -28,6 +28,8 @@ Templates live in `src/main/resources/templates`. Page templates compose fragmen
 
 `ExerciseProgressService` compares the signed-in user’s completed sets by exercise ID, recorded tracking mode, band label and, for assistance or added weight, reps. Related pull-up entries use explicit catalog source IDs for the combined log. Similar names never merge records. The service computes all-time records and renders in-range points server-side.
 
+The muscle report groups successful non-cardio sets by workout, exercise and recorded mode in SQL. `ProgressService` normalizes and deduplicates primary muscle labels, retaining the workout ID and completion date for distinct workout and training day counts. All three views use the existing workout and catalog data.
+
 ## Authentication and authorization
 
 Login, logout, and static assets are public. Other application routes require authentication, and `/admin/**` routes require the admin role. User-owned routines and workouts are checked against the authenticated user's UUID. Admin inspection pages show another user's data read-only; account administration is handled separately.
@@ -46,7 +48,7 @@ Client-side validation, failed exercise lookups and preview requests use the sam
 
 Routine editors, import reviews, live workouts and past workout entries share `fragments/exercise-picker`. Past workout rows supply a field prefix for indexed form binding. Each result has separate selection and preview buttons. Only selection updates the exercise ID and dispatches `exercise-selected` for tracking suggestions.
 
-The authenticated `GET /exercise/{id}/preview` endpoint renders the exercise library overview without its tracking and workout forms. The shared page dialog loads this fragment on demand and cancels pending requests on close. Inspecting an exercise leaves the current form, draft revision and workout timers intact.
+The authenticated `GET /exercise/{id}/preview` endpoint renders the exercise library overview without its tracking and workout forms. Library rows and this overview share the `fragments/exercises :: muscles` fragment. Muscle labels use the same normalization as the Progress breakdown. If a muscle appears in both groups, the primary label takes precedence. The shared page dialog loads the overview on demand and cancels pending requests on close. Inspecting an exercise leaves the current form, draft revision and workout timers intact.
 
 ## Routine generation
 

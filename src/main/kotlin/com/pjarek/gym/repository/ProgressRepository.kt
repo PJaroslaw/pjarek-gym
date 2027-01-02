@@ -1,6 +1,7 @@
 package com.pjarek.gym.repository
 
 import com.pjarek.gym.model.ExerciseEffort
+import com.pjarek.gym.model.MuscleWork
 import com.pjarek.gym.model.ProgressSession
 import com.pjarek.gym.model.RecentExercise
 import com.pjarek.gym.model.RecordedSet
@@ -56,5 +57,19 @@ class ProgressRepository(private val jdbc: NamedParameterJdbcTemplate) {
             RecordedSet(Tracking.valueOf(rs.getString("tracking")), rs.getObject("reps") as Int?,
                 rs.getBigDecimal("weight"), rs.getBigDecimal("assistance_kg"), rs.getString("band"),
                 rs.getObject("duration_seconds") as Int?, rs.getBigDecimal("distance_km")))
+    }
+
+    fun muscleWork(owner: UUID, start: Timestamp, end: Timestamp): List<MuscleWork> = jdbc.query(
+        """SELECT w.id, w.completed_at, e.id AS exercise_id, e.name, e.primary_muscles, s.tracking, count(*) AS sets
+           FROM workout w JOIN workout_exercise we ON we.workout_id=w.id
+           JOIN exercise e ON e.id=we.exercise_id JOIN workout_set s ON s.workout_exercise_id=we.id
+           WHERE w.owner_id=:owner AND w.status='COMPLETED' AND w.completed_at>=:start AND w.completed_at<:end
+             AND s.tracking<>'CARDIO' AND (s.reps>0 OR s.tracking='TIMED')
+           GROUP BY w.id,e.id,s.tracking""",
+        mapOf("owner" to owner, "start" to start, "end" to end)
+    ) { rs, _ ->
+        MuscleWork(rs.getObject("id", UUID::class.java), rs.getTimestamp("completed_at").toLocalDateTime().toLocalDate(),
+            rs.getLong("exercise_id"), rs.getString("name"), rs.getString("primary_muscles"),
+            rs.getInt("sets"), Tracking.valueOf(rs.getString("tracking")))
     }
 }

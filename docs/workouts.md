@@ -8,7 +8,7 @@ Errors stay visible in a red panel with an exclamation mark and a description. W
 
 The catalog is imported from `yuhonas/free-exercise-db`. Exercise IDs are numeric catalog identifiers; `source_id` identifies the upstream record. The exercise picker searches names. The full library searches names, primary-muscle metadata, and equipment. Search terms may be entered in any order and tolerate misspellings through PostgreSQL's `pg_trgm` extension.
 
-In manual routines, the AI builder, import reviews, active workouts and past workout entries, tap **Details** beside a search result to compare exercises. Tap the name in the results to select it. **View details** shows the current selection. In routine plans and past workouts prefilled from a routine, you can also tap a planned exercise name directly. The preview shows equipment, primary muscles, instructions and a demonstration photo when available. Closing it preserves the search, tracking, sets and other edits. Viewing details during a workout leaves the timer running.
+In manual routines, the AI builder, import reviews, active workouts and past workout entries, tap **Details** beside a search result to compare exercises. Tap the name in the results to select it. **View details** shows the current selection. In routine plans and past workouts prefilled from a routine, you can also tap a planned exercise name directly. The preview shows equipment, instructions and a demonstration photo when available. The library list, exercise details and previews label primary muscles in green and secondary muscles in muted chips. Empty groups are hidden. Only primary muscles contribute to the set counts in **Progress → Muscles**. Closing it preserves the search, tracking, sets and other edits. Viewing details during a workout leaves the timer running.
 
 For AI routine generation, the planner checks exercise names as well as catalog equipment. A `body only` plan excludes variants such as push-ups on a dumbbell and decline crunches on a bench.
 
@@ -69,6 +69,12 @@ Open **Exercises** from Progress or **View my progress** from exercise details. 
 - **Weighted** shows heaviest load, most reps in a set, session volume and estimated one-rep maximum. Singles use the actual weight. For two through ten reps the Epley estimate is weight × (1 + reps / 30).
 - **Bodyweight** shows best set and total reps. Compare added weight and machine assistance at equal reps. Less assistance plots higher. Each band label has its own rep record. Pullups, Band Assisted Pull-Up and Weighted Pull Ups share a timeline, with the original exercise and mode retained.
 - **Timed** shows the longest hold and total time. **Cardio** shows total duration, recorded distance and fastest individual pace in minutes per kilometre. A faster pace plots higher. An activity without distance contributes only to duration.
+
+### Muscle breakdown
+
+**Muscles** groups logged sets by the exercise's primary muscles. It includes timed holds and sets with at least one rep. Cardio and zero-rep attempts are excluded. Each primary muscle gets one count per set, so totals may overlap across muscles. Secondary muscles are excluded. Exercises without a primary muscle appear under **Unclassified**.
+
+Expand a muscle to see sets by week, workouts, distinct training days, the last training date in the period and the exercises that contributed. Select an exercise to see its trends over the same period.
 
 ## Past workouts
 

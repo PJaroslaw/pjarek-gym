@@ -320,3 +320,56 @@ a:hover .weekly-bar {
   display: inline-block;
   padding: 10px 0;
 }
+.muscle-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+.muscle-total span {
+  flex: none;
+  font-weight: 500;
+}
+.muscle-meter,
+.muscle-meter span {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+}
+.muscle-meter {
+  margin-top: 10px;
+  background: var(--chip-bg);
+}
+.muscle-meter span {
+  background: var(--mint);
+}
+.muscle-detail {
+  border-left: 2px solid var(--line);
+  padding-left: 12px;
+  margin-bottom: 14px;
+}
+.muscle-weeks {
+  display: flex;
+  gap: 2px;
+  text-align: center;
+  margin: 15px 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.muscle-weeks div {
+  flex: 1;
+  min-width: 0;
+}
+.progress-page .muscle-weeks small {
+  font-size: 12px;
+  max-width: 26px;
+  margin: 0 auto 5px;
+}
+@media (max-width: 370px) {
+  .progress-page .muscle-weeks small {
+    font-size: 11px;
+  }
+  .muscle-detail {
+    padding-left: 6px;
+  }
+}
