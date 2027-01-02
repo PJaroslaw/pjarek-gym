@@ -44,12 +44,13 @@ class WorkoutRepository(private val jdbc: NamedParameterJdbcTemplate) {
 
     private fun setParams(set: RecordedSet) = mapOf(
         "mode" to set.tracking.name, "reps" to set.reps, "weight" to set.kilograms,
-        "assist" to set.assistanceKg, "band" to set.band, "seconds" to set.seconds, "distance" to set.distance
+        "assist" to set.assistanceKg, "band" to set.band, "seconds" to set.seconds, "distance" to set.distance,
+        "cardio" to set.cardio?.json, "estimated" to set.estimatedDistance
     )
 
     private val insertSql = """INSERT INTO workout_set(workout_exercise_id,set_number,tracking,reps,weight,
-        assistance_kg,band,duration_seconds,distance_km,completed_at)
-        VALUES (:item,:number,:mode,:reps,:weight,:assist,:band,:seconds,:distance,coalesce(:completedAt,now()))"""
+        assistance_kg,band,duration_seconds,distance_km,cardio,estimated_distance,completed_at)
+        VALUES (:item,:number,:mode,:reps,:weight,:assist,:band,:seconds,:distance,CAST(:cardio AS jsonb),:estimated,coalesce(:completedAt,now()))"""
 
     fun insertPastSets(itemId: UUID, sets: List<RecordedSet>, end: Instant) {
         val completedAt = Timestamp.from(end)
@@ -99,7 +100,7 @@ class WorkoutRepository(private val jdbc: NamedParameterJdbcTemplate) {
     )
 
     fun previousSets(owner: UUID, exerciseId: Long): List<Map<String, Any?>> = jdbc.query(
-        """SELECT s.set_number,s.tracking,s.reps,s.weight,s.assistance_kg,s.band,s.duration_seconds,s.distance_km,w.title,w.completed_at
+        """SELECT s.set_number,s.tracking,s.reps,s.weight,s.assistance_kg,s.band,s.duration_seconds,s.distance_km,s.cardio,s.estimated_distance,w.title,w.completed_at
             FROM workout_set s JOIN workout_exercise we ON we.id=s.workout_exercise_id
             JOIN workout w ON w.id=we.workout_id
             WHERE w.owner_id=:owner AND w.status='COMPLETED' AND we.exercise_id=:exerciseId
@@ -171,7 +172,8 @@ class WorkoutRepository(private val jdbc: NamedParameterJdbcTemplate) {
 
     fun editSet(setId: UUID, set: RecordedSet) {
         jdbc.update("""UPDATE workout_set SET tracking=:mode,reps=:reps,weight=:weight,
-            assistance_kg=:assist,band=:band,duration_seconds=:seconds,distance_km=:distance WHERE id=:setId""",
+            assistance_kg=:assist,band=:band,duration_seconds=:seconds,distance_km=:distance,
+            cardio=CAST(:cardio AS jsonb),estimated_distance=:estimated WHERE id=:setId""",
             setParams(set) + ("setId" to setId))
     }
 

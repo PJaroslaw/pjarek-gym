@@ -68,7 +68,8 @@ class SetInput(
     var assistance: BigDecimal? = null,
     var band: String? = null,
     var duration: String? = null,
-    var distance: BigDecimal? = null
+    var distance: BigDecimal? = null,
+    var cardio: String? = null
 )
 
 data class RecordedSet(
@@ -78,7 +79,9 @@ data class RecordedSet(
     val assistanceKg: BigDecimal? = null,
     val band: String? = null,
     val seconds: Int? = null,
-    val distance: BigDecimal? = null
+    val distance: BigDecimal? = null,
+    val cardio: CardioData? = null,
+    val estimatedDistance: Boolean = false
 )
 
 data class ExercisePlan(val tracking: Tracking, val sets: Int, val minReps: Int?, val maxReps: Int?,

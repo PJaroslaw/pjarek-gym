@@ -30,7 +30,7 @@ class PastWorkoutController(private val pastWorkoutService: PastWorkoutService, 
         binder.setAllowedFields("dayId", "title", "completedAt", "durationMinutes",
             "exercises[*].routineItemId", "exercises[*].exerciseId", "exercises[*].name",
             "exercises[*].tracking", "exercises[*].sets[*].mode", "exercises[*].sets[*].duration",
-            "exercises[*].sets[*].distance", "exercises[*].sets[*].assistance", "exercises[*].sets[*].band",
+            "exercises[*].sets[*].cardio", "exercises[*].sets[*].distance", "exercises[*].sets[*].assistance", "exercises[*].sets[*].band",
             "exercises[*].sets[*].reps", "exercises[*].sets[*].weight")
     }
 
