@@ -52,7 +52,7 @@ fun durationSeconds(input: String?): Int {
 
 fun clockLabel(seconds: Int): String = clockLabel(seconds.toLong())
 
-private fun clockLabel(seconds: Long): String = if (seconds >= 3600)
+fun clockLabel(seconds: Long): String = if (seconds >= 3600)
     String.format(Locale.ROOT, "%d:%02d:%02d", seconds / 3600, seconds % 3600 / 60, seconds % 60)
 else String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
 

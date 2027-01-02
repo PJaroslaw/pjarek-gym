@@ -112,7 +112,7 @@
 }
 .weekly-bars a > span:last-child {
   display: block;
-  max-width: 30px;
+  max-width: 25px;
   margin: 8px auto 0;
 }
 .weekly-bars a[aria-current],
@@ -215,4 +215,108 @@ a:hover .weekly-bar {
   .weekly-bars a {
     font-size: 11px;
   }
+}
+.progress-tabs {
+  display: flex;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.progress-tabs a {
+  flex: 1;
+  text-align: center;
+  padding: 12px 2px;
+  font-weight: 650;
+  font-size: 14px;
+  color: var(--muted);
+}
+.progress-tabs a[aria-current],
+.progress-tabs a:hover {
+  color: var(--mint);
+  box-shadow: inset 0 -2px var(--mint);
+}
+.progress-picker {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 18px;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+@media (max-width: 520px) {
+  .progress-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.progress-page .panel {
+  overflow-wrap: anywhere;
+}
+.progress-page [data-mode] {
+  --tone: var(--mint);
+}
+.progress-page :is([data-mode='CARDIO'], [data-mode='ASSISTED'], [data-mode='BAND']) {
+  --tone: var(--aqua);
+}
+.progress-page :is([data-mode='ADDED'], [data-mode='TIMED']) {
+  --tone: var(--purple);
+}
+.trend,
+.set-log {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+}
+.progress-page summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  padding: 15px 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.progress-page summary::-webkit-details-marker {
+  display: none;
+}
+.progress-page summary::after {
+  content: '+';
+  color: var(--muted);
+}
+.progress-page details[open] > summary::after {
+  content: '−';
+}
+.progress-page summary > span:first-child {
+  flex: 1;
+}
+.trend svg {
+  width: clamp(38px, 14vw, 72px);
+  color: var(--tone);
+}
+.trend summary > span:last-child {
+  text-align: right;
+  max-width: 36%;
+  color: var(--tone);
+}
+.progress-page summary small,
+.set-log small {
+  font-size: 13px;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.set-log > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-left: 3px solid var(--tone);
+  background: var(--chip-bg);
+  margin-bottom: 6px;
+  padding: 9px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.set-log > div span:last-child {
+  max-width: 48%;
+  text-align: right;
+}
+.set-log a {
+  display: inline-block;
+  padding: 10px 0;
 }

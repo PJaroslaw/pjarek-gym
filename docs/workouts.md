@@ -62,6 +62,14 @@ The dashboard totals elapsed time across completed workouts. **Progress** shows 
 
 Select a week to open individual workout summaries. **Time** counts each workout once, splitting cardio-only sessions from the rest. **Cardio** adds recorded activity durations, including intervals inside mixed sessions. These can differ from elapsed session time. **Volume** counts reps multiplied by external weight in your preferred unit. A zero means you trained without logging that metric. A dash means there were no completed workouts.
 
+### Exercise trends
+
+Open **Exercises** from Progress or **View my progress** from exercise details. Choose a recent exercise or search the library. Each dot represents one completed workout with a result for that metric, in completion order. The first and latest values use the selected period. Expand a row for the all-time best and links to the original workouts. **All sets** includes attempts with zero reps, which are excluded from records.
+
+- **Weighted** shows heaviest load, most reps in a set, session volume and estimated one-rep maximum. Singles use the actual weight. For two through ten reps the Epley estimate is weight × (1 + reps / 30).
+- **Bodyweight** shows best set and total reps. Compare added weight and machine assistance at equal reps. Less assistance plots higher. Each band label has its own rep record. Pullups, Band Assisted Pull-Up and Weighted Pull Ups share a timeline, with the original exercise and mode retained.
+- **Timed** shows the longest hold and total time. **Cardio** shows total duration, recorded distance and fastest individual pace in minutes per kilometre. A faster pace plots higher. An activity without distance contributes only to duration.
+
 ## Past workouts
 
 Select a completion date in **History**, choose a routine day or **Ad hoc workout**, and select **Log past workout**. The date and time are editable. Use the server time zone shown on the form, including for sessions that crossed midnight. The finish time must exist in that zone and cannot be in the future. Enter the workout duration in whole minutes, excluding pauses.
