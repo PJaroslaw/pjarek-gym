@@ -25,6 +25,22 @@ class ProgressIntegrationTest : IntegrationTestSupport() {
             SELECT ?,id,1 FROM exercise WHERE name=? RETURNING id""", UUID::class.java, workout, name)!!
 
     @Test
+    fun `overview opens on sessions and keeps the selected week across metric changes`() {
+        val first = movement(session("Two intervals"), "Running, Treadmill")
+        val second = movement(session("Mixed"), "Pullups")
+        jdbc.update("""INSERT INTO workout_set(workout_exercise_id,set_number,tracking,reps,duration_seconds)
+            VALUES (?,1,'CARDIO',NULL,900),(?,2,'CARDIO',NULL,300),
+                   (?,1,'BODYWEIGHT',4,NULL),(?,2,'CARDIO',NULL,600)""", first, first, second, second)
+        val html = page("/progress?weeks=4")
+        assertTrue("Weekly sessions" in html && "2 sessions" in html && "height:50.0%" in html)
+        assertTrue("weekly-axis" in html && "metric=sessions" in html && "metric=time&amp;week=3" in html)
+        assertTrue("Weekly training time" in page("/progress?weeks=4&metric=time&week=3"))
+        assertTrue("Weekly cardio time" in page("/progress?weeks=4&metric=cardio&week=3"))
+        assertTrue("No completed workouts this week" in page("/progress?weeks=4&week=0"))
+        mockMvc.perform(get("/progress?metric=unsupported").with(athlete)).andExpect(status().is3xxRedirection)
+    }
+
+    @Test
     fun `progress includes only owned completed sessions with no duplication from sets`() {
         assertTrue("No completed workouts" in page("/progress"))
         val id = session("My mixed session")

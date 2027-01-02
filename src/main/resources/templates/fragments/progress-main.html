@@ -21,10 +21,10 @@
   </section>
   <div class="progress-columns" th:if="${report.sessions > 0}" th:with="wk=${report.current}">
     <section class="panel">
-      <h2>Weekly training</h2>
-      <nav class="progress-switch" aria-label="Weekly metric">
+      <h2 th:text="${report.heading}">Weekly sessions</h2>
+      <nav class="progress-switch weekly-metrics" aria-label="Weekly metric">
         <a
-          th:each="m : ${ {'time','volume','cardio'} }"
+          th:each="m : ${ {'sessions','time','volume','cardio'} }"
           th:href="@{/progress(weeks=${range.weeks},metric=${m},week=${report.selected})}"
           th:aria-current="${m == report.metric ? 'true' : null}"
           th:text="${#strings.capitalize(m)}"
@@ -32,27 +32,32 @@
       </nav>
       <strong class="progress-value" th:text="${wk.value}"></strong>
       <small th:text="|${wk.period}${report.selected == range.weeks - 1 ? ' · This week' : ''}|"></small>
-      <div class="weekly-bars" role="group" aria-label="Choose a week">
+      <div
+        class="weekly-bars"
+        role="group"
+        aria-label="Choose a week"
+        th:attr="data-metric=${report.metric}"
+        th:style="|--intervals:${#lists.size(report.ticks) - 1}|"
+      >
+        <div class="weekly-axis" aria-hidden="true">
+          <span th:each="tick : ${report.ticks}" th:text="${tick}"></span>
+        </div>
         <a
           th:each="w,i : ${report.weeks}"
           th:href="@{/progress(weeks=${range.weeks},metric=${report.metric},week=${i.index})}"
-          th:aria-label="|${w.period}, ${w.value}, workouts: ${#lists.size(w.sessions)}|"
+          th:aria-label="${report.metric == 'sessions' ? w.period + ', ' + w.value : w.period + ', ' + w.value + ', workouts: ' + #lists.size(w.sessions)}"
           th:aria-current="${i.index == report.selected ? 'true' : null}"
         >
-          <span class="weekly-plot">
-            <span th:if="${w.height > 0}" class="weekly-bar" th:style="|height:${w.height}%|">
+          <span class="weekly-plot" th:style="|--height:${w.height}%|">
+            <span class="weekly-total" th:text="${w.barLabel}"></span>
+            <span th:if="${w.height > 0}" class="weekly-bar" th:style="|--count:${#lists.size(w.sessions)}|">
               <span th:style="|height:${w.cardioShare}%|"></span>
             </span>
-            <span
-              th:unless="${w.height > 0}"
-              class="weekly-zero"
-              th:text="${#lists.isEmpty(w.sessions) ? '–' : '0'}"
-            ></span>
           </span>
           <span th:text="${w.date}"></span>
         </a>
       </div>
-      <div class="weekly-key" th:if="${report.metric == 'time'}">
+      <div class="weekly-key" th:if="${report.metric == 'sessions' or report.metric == 'time'}">
         <span>Strength &amp; mixed</span>
         <span>Cardio only</span>
       </div>
@@ -61,7 +66,9 @@
         th:text="|External weight × reps · ${report.volume} over ${range.weeks} weeks|"
       ></small>
       <small th:if="${report.metric == 'cardio'}">Logged cardio time, including activities in mixed sessions.</small>
-      <small class="progress-hint">Select a week to see its workouts. A dash means no sessions.</small>
+      <small class="progress-hint">
+        Each bar starts on Monday. Tap a week to see its workouts. A dash means no sessions.
+      </small>
     </section>
     <section class="panel">
       <span class="eyebrow" th:text="${wk.period}"></span>
