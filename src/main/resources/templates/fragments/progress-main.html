@@ -1,0 +1,97 @@
+<main xmlns:th="http://www.thymeleaf.org" class="progress-page">
+  <th:block th:fragment="heading">
+    <link rel="stylesheet" href="/assets/progress.css?v=1" />
+    <div class="progress-heading">
+      <div>
+        <h1>Progress</h1>
+        <small th:text="${range.label}"></small>
+      </div>
+      <nav class="progress-switch" aria-label="Time range">
+        <a
+          th:each="n : ${ {4,8} }"
+          th:href="@{/progress(weeks=${n},metric=${report.metric})}"
+          th:aria-current="${n == range.weeks ? 'true' : null}"
+          th:aria-label="|${n} weeks|"
+          th:text="|${n}W|"
+        ></a>
+      </nav>
+    </div>
+  </th:block>
+  <div class="progress-totals">
+    <div>
+      <small>Workouts</small>
+      <strong th:text="${report.sessions}"></strong>
+    </div>
+    <div>
+      <small>Total time</small>
+      <strong th:text="${report.duration}"></strong>
+    </div>
+    <div>
+      <small>Cardio</small>
+      <strong th:text="${report.cardio}"></strong>
+    </div>
+  </div>
+  <section class="panel" th:if="${report.sessions == 0}">
+    <h2>No completed workouts in this period</h2>
+    <p>Finish a workout or add a past session to see your progress.</p>
+    <a class="text-link" href="/history">Go to history →</a>
+  </section>
+  <div class="progress-columns" th:if="${report.sessions > 0}" th:with="wk=${report.current}">
+    <section class="panel">
+      <h2>Weekly training</h2>
+      <nav class="progress-switch" aria-label="Weekly metric">
+        <a
+          th:each="m : ${ {'time','volume','cardio'} }"
+          th:href="@{/progress(weeks=${range.weeks},metric=${m},week=${report.selected})}"
+          th:aria-current="${m == report.metric ? 'true' : null}"
+          th:text="${#strings.capitalize(m)}"
+        ></a>
+      </nav>
+      <strong class="progress-value" th:text="${wk.value}"></strong>
+      <small th:text="|${wk.period}${report.selected == range.weeks - 1 ? ' · This week' : ''}|"></small>
+      <div class="weekly-bars" role="group" aria-label="Choose a week">
+        <a
+          th:each="w,i : ${report.weeks}"
+          th:href="@{/progress(weeks=${range.weeks},metric=${report.metric},week=${i.index})}"
+          th:aria-label="|${w.period}, ${w.value}, workouts: ${#lists.size(w.sessions)}|"
+          th:aria-current="${i.index == report.selected ? 'true' : null}"
+        >
+          <span class="weekly-plot">
+            <span th:if="${w.height > 0}" class="weekly-bar" th:style="|height:${w.height}%|">
+              <span th:style="|height:${w.cardioShare}%|"></span>
+            </span>
+            <span
+              th:unless="${w.height > 0}"
+              class="weekly-zero"
+              th:text="${#lists.isEmpty(w.sessions) ? '–' : '0'}"
+            ></span>
+          </span>
+          <span th:text="${w.date}"></span>
+        </a>
+      </div>
+      <div class="weekly-key" th:if="${report.metric == 'time'}">
+        <span>Strength &amp; mixed</span>
+        <span>Cardio only</span>
+      </div>
+      <small
+        th:if="${report.metric == 'volume'}"
+        th:text="|External weight × reps · ${report.volume} over ${range.weeks} weeks|"
+      ></small>
+      <small th:if="${report.metric == 'cardio'}">Logged cardio time, including activities in mixed sessions.</small>
+      <small class="progress-hint">Select a week to see its workouts. A dash means no sessions.</small>
+    </section>
+    <section class="panel">
+      <span class="eyebrow" th:text="${wk.period}"></span>
+      <h2>Workouts</h2>
+      <p th:if="${#lists.isEmpty(wk.sessions)}">No completed workouts this week.</p>
+      <a class="progress-entry" th:each="s : ${wk.sessions}" th:href="@{/workouts/{id}(id=${s.id})}">
+        <span>
+          <b th:text="${s.title}"></b>
+          <small th:text="|${s.date} · ${s.duration}|"></small>
+        </span>
+        <span th:text="${s.metricLabel(report.metric,weightUnit)}"></span>
+        <span aria-hidden="true">›</span>
+      </a>
+    </section>
+  </div>
+</main>

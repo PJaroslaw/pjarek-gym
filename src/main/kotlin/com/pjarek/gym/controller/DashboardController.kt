@@ -25,7 +25,6 @@ class DashboardController(private val dashboardService: DashboardService, privat
         model.addAttribute("active", page.active)
         model.addAttribute("recent", page.recent)
         model.addAttribute("stats", page.stats)
-        model.addAttribute("volumeTrend", page.volumeTrend)
         return "home"
     }
 

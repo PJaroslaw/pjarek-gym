@@ -27,12 +27,9 @@ class DashboardService(
             dashboardRepository.completedWorkouts(owner, workoutCalendar.boundary(date), workoutCalendar.boundary(date.plusDays(1)))
                 .map { it.copy(durationLabel = formatDuration(it.elapsedSeconds)) }
         }.orEmpty()
-        val trend = dashboardRepository.volumeTrend(owner).reversed()
-        val volumeMax = trend.maxOfOrNull { it.volume.toDouble() }?.coerceAtLeast(1.0) ?: 1.0
         return OverviewPage(
             workoutCalendar.view(owner, visibleMonth, selectedDate), dashboardRepository.routines(owner), dashboardRepository.routineDays(owner),
-            dashboardRepository.activeWorkouts(owner), recent, dashboardRepository.stats(owner),
-            trend.map { it.copy(barHeight = if (it.volume.signum() == 0) 0.0 else maxOf(6.0, 85 * it.volume.toDouble() / volumeMax)) }
+            dashboardRepository.activeWorkouts(owner), recent, dashboardRepository.stats(owner)
         )
     }
 

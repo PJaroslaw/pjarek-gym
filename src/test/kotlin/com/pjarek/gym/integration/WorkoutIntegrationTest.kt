@@ -38,7 +38,7 @@ class WorkoutIntegrationTest : IntegrationTestSupport() {
 
         val overview = mockMvc.perform(get("/").param("day", "2026-04-14")
             .with(user("exercise-search-test"))).andExpect(status().isOk).andReturn().response.contentAsString
-        val overviewSessions = overview.substringAfter("class=\"calendar-session-heading\"").substringBefore("class=\"volume-chart\"")
+        val overviewSessions = overview.substringAfter("class=\"calendar-session-heading\"").substringBefore("</section>")
         assertTrue(overview.contains("aria-label=\"2026-04-14, sessions: 2\""))
         assertTrue(overview.contains("href=\"/?day=2026-04-14\""))
         assertTrue(overviewSessions.contains("Selected session"))

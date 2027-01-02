@@ -14,6 +14,10 @@ The library suggests tracking for each movement. You can save **My default track
 
 Existing routines and workout history keep their recorded reps and weights. To switch a saved exercise, open **Edit plan** in its routine and select **Tracking**. See [Workout behavior](docs/workouts.md) for examples and personal records.
 
+## Explore your progress
+
+Open **Progress** for four or eight weeks of training. Select a week to inspect its workouts and switch between workout time, lifted volume and cardio. The overview shows all-time completed training time.
+
 ## Log a past workout
 
 Open **History**, select the date you finished training, choose a routine day or **Ad hoc workout**, and select **Log past workout**. A routine day fills in all the planned exercises and sets. Enter the finish time in the time zone shown and the duration in minutes. Adjust the exercises and measurements, then select **Save workout**. The session appears on that date without starting a timer or changing your routine.

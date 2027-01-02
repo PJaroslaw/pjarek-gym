@@ -6,7 +6,6 @@ import com.pjarek.gym.model.CompletedWorkout
 import com.pjarek.gym.model.ExerciseRecord
 import com.pjarek.gym.model.RoutineDaySummary
 import com.pjarek.gym.model.RoutineSummary
-import com.pjarek.gym.model.VolumeTrend
 import com.pjarek.gym.model.WorkoutStats
 import java.sql.Timestamp
 import java.util.UUID
@@ -50,13 +49,8 @@ class DashboardRepository(private val jdbc: NamedParameterJdbcTemplate) {
     )
 
     fun stats(owner: UUID): WorkoutStats = jdbc.queryForObject(
-        "SELECT count(DISTINCT w.id) sessions, coalesce(sum(s.reps*s.weight),0) volume FROM workout w LEFT JOIN workout_exercise we ON we.workout_id=w.id LEFT JOIN workout_set s ON s.workout_exercise_id=we.id WHERE w.owner_id=:owner AND w.status='COMPLETED'",
+        "SELECT count(*) sessions, coalesce(sum(elapsed_seconds),0) seconds FROM workout WHERE owner_id=:owner AND status='COMPLETED'",
         mapOf("owner" to owner), DashboardRowMappers.workoutStats
-    )
-
-    fun volumeTrend(owner: UUID): List<VolumeTrend> = jdbc.query(
-        "SELECT w.title,w.completed_at,coalesce(sum(s.reps*s.weight),0) volume FROM workout w LEFT JOIN workout_exercise we ON we.workout_id=w.id LEFT JOIN workout_set s ON s.workout_exercise_id=we.id WHERE w.owner_id=:owner AND w.status='COMPLETED' GROUP BY w.id ORDER BY w.completed_at DESC LIMIT 8",
-        mapOf("owner" to owner), DashboardRowMappers.volumeTrend
     )
 
     fun records(owner: UUID): List<ExerciseRecord> = jdbc.query(
