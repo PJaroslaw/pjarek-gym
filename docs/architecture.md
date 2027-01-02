@@ -89,3 +89,7 @@ After the access and session checks, `BuilderController` requests warm-up only f
 The importer uses `ExerciseSearchService` to check names. Only a unique normalized match goes straight to preview. Other names share a review screen with editable suggestions. The owner’s revision-checked session holds the parsed targets and matches while the user selects active exercises. The importer applies tracking preferences and checks the resulting plan through the normal draft rules. Imports do not add exercises to the catalog.
 
 With history personalization enabled, `ExerciseRepository.recentMovements` ranks completed exercises by distinct workout count and recency for the authenticated owner. Matching candidates get priority within fuzzy results and a familiarity flag in the day prompt. Eligibility rules still apply.
+
+### Cardio calculations
+
+`CardioData` validates profile-specific fields, step lengths and bounded repeats before persistence. Settings are time-weighted across all repetitions. Missing settings stay unknown. Estimated treadmill ascent sums positive grade times step distance. A machine distance takes priority over the estimate for totals and pace without rescaling individual climbs.

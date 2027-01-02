@@ -42,3 +42,7 @@ Name versioned migrations `V<project-version>_<three-digit-sequence>__descriptio
 Descriptions explain the change; versions determine execution order. Once a migration is released, keep its filename and SQL unchanged.
 
 The app has deployed databases. For a schema change, add the next Flyway migration and verify it from the current deployed schema with the schema-upgrade integration test. Do not rewrite an already released migration, drop a persistent volume, or reset data as a migration strategy. Back up a database before deploying a schema change.
+
+### Cardio measurements
+
+`V0.3.0_002` adds nullable JSONB `cardio` and `estimated_distance` to workout sets. One row holds the entire activity, including ordered groups, repeat counts and steps. Duration and distance stay in seconds and kilometres on the row. Existing distances remain recorded values. The database rejects cardio details on other modes.

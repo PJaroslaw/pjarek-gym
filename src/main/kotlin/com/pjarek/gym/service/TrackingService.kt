@@ -1,5 +1,6 @@
 package com.pjarek.gym.service
 
+import com.pjarek.gym.model.CardioData
 import com.pjarek.gym.model.RecordedSet
 import com.pjarek.gym.model.SetInput
 import com.pjarek.gym.model.Tracking
@@ -42,16 +43,25 @@ fun SetInput.record(tracking: Tracking, unit: String): RecordedSet {
     require(selected == tracking || (selected.bodyweight && tracking.bodyweight)) { "Choose a compatible set mode." }
     require((weight == null || selected in listOf(Tracking.WEIGHTED, Tracking.ADDED)) &&
         (assistance == null || selected == Tracking.ASSISTED) && (band.isNullOrBlank() || selected == Tracking.BAND) &&
-        (distance == null || selected == Tracking.CARDIO) && (duration.isNullOrBlank() || selected.timed) &&
+        ((distance == null && cardio.isNullOrBlank()) || selected == Tracking.CARDIO) && (duration.isNullOrBlank() || selected.timed) &&
         (reps == null || !selected.timed)) { "Enter only values for the chosen tracking mode." }
 
     if (selected.timed) {
-        val seconds = durationSeconds(duration)
-        val km = distance
+        val data = CardioData.parse(cardio)
+        val seconds = when {
+            !duration.isNullOrBlank() -> durationSeconds(duration)
+            data != null && data.seconds > 0 -> data.seconds
+            data?.speed != null && distance != null -> distance!!.multiply(3600.toBigDecimal())
+                .divide(BigDecimal.valueOf(data.speed), 0, RoundingMode.HALF_UP)
+                .also { require(it in BigDecimal.ONE..Int.MAX_VALUE.toBigDecimal()) { "Check the distance and speed." } }.toInt()
+            else -> durationSeconds(duration)
+        }
+        val km = distance ?: data?.distance(seconds)
         require(km == null || (km > BigDecimal.ZERO && km < BigDecimal("1000000") && km.stripTrailingZeros().scale() <= 3)) {
             "Enter a positive distance in kilometres with up to three decimals."
         }
-        return RecordedSet(selected, seconds = seconds, distance = km)
+        return RecordedSet(selected, seconds = seconds, distance = km, cardio = data,
+            estimatedDistance = distance == null && km != null)
     }
     val count = requireNotNull(reps) { "Enter the reps for each set." }
     require(count in 0..1000) { "Enter 0–1,000 reps." }
