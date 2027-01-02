@@ -1,0 +1,85 @@
+<main xmlns:th="http://www.thymeleaf.org" class="progress-page">
+  <div th:replace="~{fragments/progress-heading :: heading('exercises')}"></div>
+  <form method="get" action="/progress/exercises" class="progress-picker">
+    <input type="hidden" name="weeks" th:value="${range.weeks}" />
+    <div
+      th:replace="~{fragments/exercise-picker :: picker('progress-search','Find an exercise',${exercise?.id},${exercise?.name},null)}"
+    ></div>
+    <button class="button secondary">Show progress</button>
+  </form>
+  <section th:if="${exercise == null}" class="panel">
+    <h2>Recent exercises</h2>
+    <p th:if="${#lists.isEmpty(recent)}">No logged exercises in this period. Try searching the library above.</p>
+    <a
+      class="progress-entry"
+      th:each="e : ${recent}"
+      th:href="@{/progress/exercises(weeks=${range.weeks},exerciseId=${e.id})}"
+    >
+      <span>
+        <b th:text="${e.name}"></b>
+        <small th:text="|Last trained ${e.date}|"></small>
+      </span>
+      <span th:text="${e.workouts == 1 ? '1 workout' : e.workouts + ' workouts'}"></span>
+      <span aria-hidden="true">›</span>
+    </a>
+  </section>
+  <div th:if="${exercise != null}" class="progress-columns">
+    <section class="panel">
+      <h2 th:text="${report.name}"></h2>
+      <p th:if="${#lists.isEmpty(report.history)}">No sets in completed workouts for this period.</p>
+      <small th:unless="${#lists.isEmpty(report.trends)}">
+        First to latest · Expand for records and workouts. Faster pace and less assistance plot higher.
+      </small>
+      <details class="trend" th:each="t : ${report.trends}" th:attr="data-mode=${t.mode}">
+        <summary>
+          <span>
+            <b th:text="${t.mode.label}"></b>
+            <small th:text="${t.metric}"></small>
+          </span>
+          <svg viewBox="0 0 72 36" aria-hidden="true">
+            <polyline fill="none" stroke="currentColor" stroke-width="2" th:attr="points=${t.path}"></polyline>
+            <circle th:each="pt : ${t.points}" th:attr="cx=${pt.x},cy=${pt.y}" r="2.7" fill="currentColor"></circle>
+          </svg>
+          <span>
+            <b th:text="${t.points[#lists.size(t.points) - 1].label}"></b>
+            <small th:text="${#lists.size(t.points) == 1 ? '1 workout' : 'from ' + t.points[0].label}"></small>
+          </span>
+        </summary>
+        <small th:text="${t.name}"></small>
+        <small th:if="${t.metric == 'Estimated 1RM'}">
+          Best estimate from 1–10 reps using Epley. Singles use actual load.
+        </small>
+        <a class="progress-entry" th:href="@{/workouts/{id}(id=${t.recordWorkout})}">
+          <span>
+            All-time best
+            <small th:text="${t.recordDate}"></small>
+          </span>
+          <b th:text="${t.record}"></b>
+          <span aria-hidden="true">›</span>
+        </a>
+        <a th:each="pt : ${t.points}" class="progress-entry" th:href="@{/workouts/{id}(id=${pt.workout})}">
+          <span th:text="${pt.date}"></span>
+          <b th:text="${pt.label}"></b>
+          <span aria-hidden="true">›</span>
+        </a>
+      </details>
+    </section>
+    <section class="panel" th:unless="${#lists.isEmpty(report.history)}">
+      <h2>All sets</h2>
+      <details class="set-log" th:each="log,i : ${report.history}" th:open="${i.first}">
+        <summary>
+          <span th:text="${log.date}"></span>
+          <small th:text="${#lists.size(log.sets) == 1 ? '1 set' : #lists.size(log.sets) + ' sets'}"></small>
+        </summary>
+        <div th:each="line : ${log.sets}" th:attr="data-mode=${line.mode}">
+          <span>
+            <b th:text="${line.mode.label}"></b>
+            <small th:text="${line.name}"></small>
+          </span>
+          <span th:text="${line.result}"></span>
+        </div>
+        <a class="text-link" th:href="@{/workouts/{id}(id=${log.workout})}" th:text="|${log.title} →|"></a>
+      </details>
+    </section>
+  </div>
+</main>

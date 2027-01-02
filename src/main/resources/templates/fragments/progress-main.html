@@ -1,22 +1,5 @@
 <main xmlns:th="http://www.thymeleaf.org" class="progress-page">
-  <th:block th:fragment="heading">
-    <link rel="stylesheet" href="/assets/progress.css?v=1" />
-    <div class="progress-heading">
-      <div>
-        <h1>Progress</h1>
-        <small th:text="${range.label}"></small>
-      </div>
-      <nav class="progress-switch" aria-label="Time range">
-        <a
-          th:each="n : ${ {4,8} }"
-          th:href="@{/progress(weeks=${n},metric=${report.metric})}"
-          th:aria-current="${n == range.weeks ? 'true' : null}"
-          th:aria-label="|${n} weeks|"
-          th:text="|${n}W|"
-        ></a>
-      </nav>
-    </div>
-  </th:block>
+  <div th:replace="~{fragments/progress-heading :: heading('overview')}"></div>
   <div class="progress-totals">
     <div>
       <small>Workouts</small>

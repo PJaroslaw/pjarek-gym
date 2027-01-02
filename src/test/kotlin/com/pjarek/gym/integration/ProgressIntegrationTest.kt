@@ -44,4 +44,26 @@ class ProgressIntegrationTest : IntegrationTestSupport() {
         assertFalse("My mixed session" in other)
         mockMvc.perform(get("/progress?weeks=99").with(athlete)).andExpect(status().is3xxRedirection)
     }
+
+    @Test
+    fun `pull-up catalog entries share a timeline with separate modes and private records`() {
+        val pull = jdbc.queryForObject("SELECT id FROM exercise WHERE name='Pullups'", Long::class.java)
+        val path = "/progress/exercises?exerciseId=$pull&weeks=4"
+        assertTrue("No sets in completed" in page(path))
+        val workout = session("Pull day")
+        val id = movement(workout, "Pullups")
+        jdbc.update("""INSERT INTO workout_set(workout_exercise_id,set_number,tracking,reps,weight,assistance_kg)
+            VALUES (?,1,'ASSISTED',8,NULL,12),(?,2,'BODYWEIGHT',5,NULL,NULL),(?,3,'ADDED',3,5,NULL)""", id,id,id)
+        val band = movement(session("Earlier"), "Band Assisted Pull-Up")
+        jdbc.update("INSERT INTO workout_set(workout_exercise_id,set_number,tracking,reps,band) VALUES (?,1,'BAND',7,'Green')", band)
+        val recent = page("/progress/exercises")
+        assertTrue("Pullups" in recent && "exercise-picker-search" in recent)
+        val report = page(path)
+        assertTrue("Green · Best set" in report && "5 reps" in report && "12 kg assistance" in report && "+5 kg" in report)
+        assertTrue("/workouts/$workout" in report && "All-time best" in report)
+        assertTrue("View my progress" in page("/exercise/$pull"))
+        val other = mockMvc.perform(get(path).with(user("integration-admin"))).andExpect(status().isOk).andReturn().response.contentAsString
+        assertFalse("Green · Best set" in other || "Pull day" in other || "All-time best" in other)
+        mockMvc.perform(get("/progress/exercises?exerciseId=-1").with(athlete)).andExpect(status().isNotFound)
+    }
 }

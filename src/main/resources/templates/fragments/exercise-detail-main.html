@@ -15,6 +15,14 @@
         <span th:text="${exercise.equipment}">Equipment</span>
         <span th:text="${exercise.primary_muscles}">Muscles</span>
       </div>
+      <a
+        class="text-link"
+        th:href="@{/progress/exercises(exerciseId=${exercise.id})}"
+        th:target="${preview == true ? '_blank' : null}"
+        rel="noopener"
+      >
+        View my progress →
+      </a>
       <h2>How to do it</h2>
       <p class="instructions" th:text="${exercise.instructions}">Instruction</p>
       <th:block th:unless="${preview == true}">

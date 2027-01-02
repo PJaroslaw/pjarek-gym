@@ -26,6 +26,8 @@ Templates live in `src/main/resources/templates`. Page templates compose fragmen
 
 `ProgressController` loads the signed-in user's completed sessions through `ProgressService` and `ProgressRepository`. Calendar boundaries use the same time zone as History. Weekly reporting aggregates measurements per workout before summing elapsed seconds. Selectable server-rendered columns link to their week and work without scripts.
 
+`ExerciseProgressService` compares the signed-in user’s completed sets by exercise ID, recorded tracking mode, band label and, for assistance or added weight, reps. Related pull-up entries use explicit catalog source IDs for the combined log. Similar names never merge records. The service computes all-time records and renders in-range points server-side.
+
 ## Authentication and authorization
 
 Login, logout, and static assets are public. Other application routes require authentication, and `/admin/**` routes require the admin role. User-owned routines and workouts are checked against the authenticated user's UUID. Admin inspection pages show another user's data read-only; account administration is handled separately.
