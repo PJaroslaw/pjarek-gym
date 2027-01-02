@@ -48,7 +48,7 @@ Client-side validation, failed exercise lookups and preview requests use the sam
 
 Routine editors, import reviews, live workouts and past workout entries share `fragments/exercise-picker`. Past workout rows supply a field prefix for indexed form binding. Each result has separate selection and preview buttons. Only selection updates the exercise ID and dispatches `exercise-selected` for tracking suggestions.
 
-The authenticated `GET /exercise/{id}/preview` endpoint renders the exercise library overview without its tracking and workout forms. The shared page dialog loads this fragment on demand and cancels pending requests on close. Inspecting an exercise leaves the current form, draft revision and workout timers intact.
+The authenticated `GET /exercise/{id}/preview` endpoint renders the exercise library overview without its tracking and workout forms. Library rows and this overview share the `fragments/exercises :: muscles` fragment. Muscle labels use the same normalization as the Progress breakdown. If a muscle appears in both groups, the primary label takes precedence. The shared page dialog loads the overview on demand and cancels pending requests on close. Inspecting an exercise leaves the current form, draft revision and workout timers intact.
 
 ## Routine generation
 

@@ -4,6 +4,7 @@ import java.util.UUID
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.hasItem
 import org.hamcrest.Matchers.not
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -46,6 +47,35 @@ class ExerciseSearchIntegrationTest : IntegrationTestSupport() {
             .andExpect(status().isOk)
             .andExpect(content().string(containsString("Save preference")))
             .andExpect(content().string(containsString("Start quick workout")))
+    }
+
+    @Test
+    fun `library results details and previews label the same muscle groups`() {
+        val id = jdbc.queryForObject("SELECT id FROM exercise WHERE name='Dumbbell Bench Press'", Long::class.java)!!
+        val requests = listOf(
+            get("/exercises").param("q", "Dumbbell Bench Press").header("HX-Request", "true"),
+            get("/exercise/$id"), get("/exercise/$id/preview")
+        )
+        for (request in requests) {
+            val html = mockMvc.perform(request.with(user("exercise-search-test")))
+                .andExpect(status().isOk).andReturn().response.contentAsString
+                .substringAfter(">Dumbbell Bench Press</").substringBefore("</a>")
+            val groups = html.substringAfter("Primary muscles").split("Secondary muscles")
+            assertEquals(2, groups.size)
+            val chips = Regex("""class="muscle-chip">([^<]+)</span>""")
+            assertEquals(listOf("chest"), chips.findAll(groups.first()).map { it.groupValues[1] }.toList())
+            assertEquals(listOf("shoulders", "triceps"), chips.findAll(groups.last()).map { it.groupValues[1] }.toList())
+        }
+    }
+
+    @Test
+    fun `empty muscle groups do not leave headings or blank chips`() {
+        val id = jdbc.queryForObject("SELECT id FROM exercise WHERE name='Plank'", Long::class.java)!!
+        mockMvc.perform(get("/exercise/$id/preview").with(user("exercise-search-test")))
+            .andExpect(status().isOk)
+            .andExpect(content().string(containsString("Primary muscles")))
+            .andExpect(content().string(containsString("abdominals")))
+            .andExpect(content().string(not(containsString("Secondary muscles"))))
     }
 
     @Test

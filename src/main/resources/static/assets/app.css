@@ -571,3 +571,56 @@ form:has(> .app-error) {flex-wrap: wrap}
 form [aria-invalid="true"] {border-color: light-dark(#ba3027, #ff9186); outline: 2px solid light-dark(#ba3027, #ff9186); outline-offset: -2px}
 .exercise-list > .app-error {margin-top: 12px}
 .exercise-picker-results > .app-error {padding: 11px}
+.exercise-metadata {
+  margin: 0 0 16px;
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+}
+.exercise-metadata .equipment {
+  color: var(--chip-color);
+  text-transform: capitalize;
+}
+.muscle-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.muscle-label {
+  font-weight: 600;
+  color: var(--chip-color);
+  margin-right: 3px;
+}
+.muscle-chip {
+  color: var(--chip-color);
+  background: var(--chip-bg);
+  border-radius: 12px;
+  padding: 3px 9px;
+  text-transform: capitalize;
+}
+.primary-muscles .muscle-chip {
+  color: var(--nav-selected-color);
+  background: var(--nav-selected-bg);
+  font-weight: 600;
+}
+.exercise-row .muscle-group {
+  margin-top: 2px;
+  font-size: 12px;
+}
+.exercise-row .muscle-chip {
+  padding: 2px 7px;
+}
+@media (max-width: 520px) {
+  .exercise-metadata .muscle-label {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 365px) {
+  .exercise-row .muscle-label {
+    flex-basis: 100%;
+  }
+}

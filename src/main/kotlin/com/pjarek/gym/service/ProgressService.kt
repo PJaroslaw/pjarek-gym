@@ -8,6 +8,7 @@ import com.pjarek.gym.model.ProgressRange
 import com.pjarek.gym.model.ProgressSession
 import com.pjarek.gym.model.ProgressWeek
 import com.pjarek.gym.model.WeeklyProgress
+import com.pjarek.gym.model.muscleNames
 import com.pjarek.gym.model.progressDate
 import com.pjarek.gym.model.progressTime
 import com.pjarek.gym.model.progressWeight
@@ -68,7 +69,7 @@ internal fun weeklyProgress(range: ProgressRange, sessions: List<ProgressSession
 internal fun muscleProgress(range: ProgressRange, work: List<MuscleWork>): List<MuscleProgress> {
     val groups = mutableMapOf<String, MutableList<MuscleWork>>()
     for (row in work) {
-        val muscles = row.primary.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
+        val muscles = row.primary.muscleNames()
         for (muscle in muscles.ifEmpty { listOf("unclassified") }) {
             groups.getOrPut(muscle) { mutableListOf() }.add(row)
         }
