@@ -1,0 +1,48 @@
+[data-cardio],
+.cardio-overview {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.cardio-settings {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  min-width: 0;
+}
+.cardio-settings summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--mint);
+  font-weight: 600;
+}
+.cardio-settings[open] summary {
+  margin-bottom: 12px;
+}
+.cardio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(115px, 100%), 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.cardio-overview:not(:empty) {
+  display: block;
+  padding: 4px 0 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.set-edit-form:has([data-cardio]) {
+  max-height: 65dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.set-entry-form:has([data-cardio]) {
+  align-items: stretch;
+  flex-direction: column;
+}
+.set-entry-form:has([data-cardio]) .measurement-fields {
+  flex: auto;
+}
+.set-row:has([data-cardio]) > span:nth-child(3) {
+  white-space: normal;
+}

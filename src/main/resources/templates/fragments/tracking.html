@@ -133,6 +133,9 @@
         />
         <output data-pace></output>
       </label>
+      <div th:if="${dynamic or type == 'CARDIO'}" data-cardio hidden th:attr="data-exercise=${currentItem?.name}">
+        <input type="hidden" data-cardio-json th:name="|${prefix}cardio|" th:value="${data.cardio}" disabled />
+      </div>
     </div>
   </body>
 </html>

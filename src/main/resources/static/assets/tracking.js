@@ -34,6 +34,7 @@
     const weight = fields.querySelector('input[name$="weight"]');
     if (weight) weight.min = selected === 'ADDED' ? weight.step : 0;
     updatePace(fields);
+    fields.dispatchEvent(new CustomEvent('tracking-mode', { bubbles: true, detail: selected }));
   }
 
   function updatePlan(plan) {

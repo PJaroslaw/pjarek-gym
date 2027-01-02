@@ -117,6 +117,13 @@ fun Map<String, Any?>.withMeasurements(unit: String): Map<String, Any?> {
             "${distance.distanceLabel()} · ${paceLabel(pace)}"
         }
     }
-    val input = SetInput(this["reps"] as Int?, weight, mode, assistance, this["band"] as String?, time, distance)
-    return this + mapOf("input" to input, "result" to (time ?: "${this["reps"]} reps"), "detail" to detail)
+    val cardio = CardioData.parse(this["cardio"]?.toString())
+    val estimated = this["estimated_distance"] == true
+    val input = SetInput(this["reps"] as Int?, weight, mode, assistance, this["band"] as String?, time,
+        distance.takeUnless { estimated }, cardio?.json)
+    val metrics = cardio?.summary(distance).orEmpty()
+    val description = listOf(if (estimated) "Est. $detail" else detail, metrics)
+        .filter(String::isNotBlank).joinToString(" · ")
+    return this + mapOf("input" to input, "result" to (time ?: "${this["reps"]} reps"), "detail" to description,
+        "intervals" to cardio?.breakdown().orEmpty())
 }

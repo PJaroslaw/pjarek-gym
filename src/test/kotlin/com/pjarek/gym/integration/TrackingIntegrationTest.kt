@@ -126,6 +126,26 @@ class TrackingIntegrationTest : IntegrationTestSupport() {
     }
 
     @Test
+    fun `cardio settings survive logging and editing without treating a speed estimate as measured`() {
+        val run = exercise("Running, Treadmill")
+        val url = submit("/workouts/ad-hoc", "exerciseId" to run)
+        val workout = url.substringBefore('?')
+        val item = url.substringAfter("exercise=")
+        val data = """{"profile":"treadmill","values":{"speed":8,"grade":4,"avgHr":135}}"""
+        submit("$workout/sets", "itemId" to item, "currentExerciseId" to run, "duration" to "30:00", "cardio" to data)
+        val active = page(url)
+        assertTrue(active.contains("Est. 4 km"))
+        assertTrue(active.contains("135 bpm avg"))
+        val set = jdbc.queryForObject("SELECT id FROM workout_set WHERE workout_exercise_id=?", UUID::class.java, UUID.fromString(item))
+        submit("$workout/sets/$set/edit", "duration" to "30:00", "distance" to "3.9", "cardio" to data)
+        submit("$workout/finish")
+        val summary = page(workout)
+        assertTrue(summary.contains("3.9 km"))
+        assertTrue(summary.contains("Est. 156 m gain"))
+        assertFalse(summary.contains("Est. 3.9 km"))
+    }
+
+    @Test
     fun `past sessions save different measurements together and roll back on invalid data`() {
         jdbc.update("UPDATE app_user SET weight_unit='LB' WHERE id=?", owner)
         fun request(distance: String) = post("/workouts/past").with(athlete).with(csrf())
@@ -136,6 +156,7 @@ class TrackingIntegrationTest : IntegrationTestSupport() {
             .param("exercises[0].sets[1].reps", "3")
             .param("exercises[1].exerciseId", exercise("Plank")).param("exercises[1].sets[0].duration", "1:00")
             .param("exercises[2].exerciseId", exercise("Running, Treadmill"))
+            .param("exercises[2].sets[0].cardio", """{"profile":"treadmill","values":{"calories":315}}""")
             .param("exercises[2].sets[0].duration", "30:00").param("exercises[2].sets[0].distance", distance)
         mockMvc.perform(request("-1")).andExpect(content().string(containsString("role=\"alert\"")))
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM workout WHERE owner_id=?", Int::class.java, owner))
@@ -145,6 +166,7 @@ class TrackingIntegrationTest : IntegrationTestSupport() {
         assertTrue(page("/history?day=2025-01-01").contains("3 sets · 1 activity · 35m"))
         assertTrue(saved.contains("100.00 LB assistance"))
         assertTrue(saved.contains("5 km · 6:00 /km"))
+        assertTrue(saved.contains("315 kcal"))
         assertFalse(saved.contains("kg volume"))
         assertEquals(BigDecimal("45.36"), jdbc.queryForObject("""SELECT max(assistance_kg) FROM workout_set s JOIN
             workout_exercise we ON we.id=s.workout_exercise_id WHERE we.workout_id=?""", BigDecimal::class.java, id))

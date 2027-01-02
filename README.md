@@ -12,6 +12,8 @@ To swap a movement before logging its first set, open **Replace exercise** under
 
 The library suggests tracking for each movement. You can save **My default tracking** on an exercise, choose a different option in a routine, or change it for one session before the first set. For pull-ups, switch between bodyweight, added weight, machine assistance and band assistance on each set. For planks, enter a duration or start a countdown. For cardio, enter the duration and optionally distance in kilometres to see pace.
 
+For cardio, log time and optional distance or add machine settings, heart rate and calories in a live or past workout. See [Cardio activities](docs/workouts.md#cardio-activities).
+
 Existing routines and workout history keep their recorded reps and weights. To switch a saved exercise, open **Edit plan** in its routine and select **Tracking**. See [Workout behavior](docs/workouts.md) for examples and personal records.
 
 ## Explore your progress
