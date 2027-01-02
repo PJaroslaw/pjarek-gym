@@ -7,9 +7,9 @@
     <meta name="csrf-header" th:content="${_csrf.headerName}" />
     <title th:text="${title} + ' · PJarek Gym Log'">PJarek Gym Log</title>
     <link rel="icon" type="image/x-icon" href="/favicon.ico?v=png-logo-1" />
-    <link rel="stylesheet" href="/assets/app.css?v=exercise-preview-2" />
+    <link rel="stylesheet" href="/assets/app.css?v=alerts-1" />
     <script defer src="/assets/htmx.min.js"></script>
-    <script defer src="/assets/app.js?v=exercise-preview-2"></script>
+    <script defer src="/assets/app.js?v=alerts-1"></script>
     <script defer src="/assets/tracking.js?v=tracking-1"></script>
   </head>
   <body th:fragment="shell(navActive,content)" th:attr="data-theme=${#strings.toLowerCase(themeMode)}">
@@ -66,8 +66,14 @@
         <span class="eyebrow">TRAINING JOURNAL</span>
         <span class="top-date" th:text="${#temporals.format(#temporals.createNow(), 'EEEE, d MMM')}">Today</span>
       </header>
-      <div class="content-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
-      <main class="content"><th:block th:replace="${content}"></th:block></main>
+      <main class="content">
+        <th:block th:if="${errorMessage != null}">
+          <div
+            th:replace="~{fragments/feedback :: error(${errorTitle ?: 'Could not complete this action'}, ${errorMessage})}"
+          ></div>
+        </th:block>
+        <th:block th:replace="${content}"></th:block>
+      </main>
       <footer>
         Built for consistent work.
         <a href="/exercise-db/LICENSE.md">Exercise data license</a>

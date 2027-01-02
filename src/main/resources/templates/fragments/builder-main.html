@@ -52,7 +52,7 @@
     </small>
     <button name="action" value="interpret" class="button primary">Review preferences →</button>
   </form>
-  <details class="panel" th:if="${brief == null and pendingImport == null}">
+  <details class="panel" th:if="${brief == null and pendingImport == null}" th:open="${importError != null}">
     <summary th:text="${images ? 'Import a PDF or screenshot' : 'Import a text PDF'}"></summary>
     <form
       method="post"
@@ -62,11 +62,15 @@
       data-planning
     >
       <input type="hidden" name="revision" th:value="${revision}" />
+      <th:block th:if="${importError != null}">
+        <div th:replace="~{fragments/feedback :: error(${errorTitle}, ${importError})}"></div>
+      </th:block>
       <label>
         Routine file · up to 4 MB
         <input
           required
           type="file"
+          data-max-mb="4"
           name="source"
           th:accept="${images ? 'application/pdf,image/jpeg,image/png' : 'application/pdf'}"
         />
@@ -118,7 +122,7 @@
             </span>
             <span class="split-toggle">Edit</span>
           </summary>
-          <div class="split-options">
+          <div class="split-options" data-validation-group>
             <div class="split-pair">
               <label>
                 Type
@@ -302,7 +306,7 @@
     <input type="hidden" name="revision" th:value="${revision}" />
     <button class="button danger-strong small" name="action" value="reset">Discard draft</button>
   </form>
-  <script src="/assets/builder-split.js"></script>
+  <script defer src="/assets/builder-split.js?v=alerts-1"></script>
   <script>
     document.querySelectorAll('[data-planning]').forEach((form) => {
       form.addEventListener('submit', (event) => {

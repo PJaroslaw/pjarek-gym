@@ -17,6 +17,7 @@
 - All exercise searches and selectors must use the existing fuzzy search implementation. Use the shared exercise picker for exercise selection. Every picker must let users preview exercise details for both search results and the current selection without changing the selection, tracking, or unsaved form values. Avoid dropdowns that load the entire exercise catalog.
 - Every delete action is a dangerous action: use the strong red treatment in light, dark, and system themes. Place deletion controls at the bottom of the entity they delete. In the routine editor, an exercise removal control may sit next to that exercise's edit control.
 - A completed workout summary is read-only except for deleting the workout. Recent sessions on the overview do not have delete controls; history provides Show and Delete actions.
+- Use the [shared error alert](docs/architecture.md#error-feedback) for every user-facing error, including validation and failed requests. Keep it visible near the relevant action or at the start of the page content.
 - Keep mobile layouts usable and avoid controls that are visually easy to miss.
 
 ## Implementation and verification

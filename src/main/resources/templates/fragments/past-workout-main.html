@@ -9,7 +9,7 @@
   </div>
   <form method="post" th:action="@{/workouts/past}" data-past-workout>
     <input th:if="${entry.dayId != null}" type="hidden" name="dayId" th:value="${entry.dayId}" />
-    <section class="panel past-details">
+    <section class="panel past-details" data-validation-group>
       <label>
         Workout name
         <input type="text" name="title" maxlength="160" required th:value="${entry.title}" />

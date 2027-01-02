@@ -142,6 +142,8 @@ class RoutineIntegrationTest : IntegrationTestSupport() {
             .with(user("exercise-search-test")).with(csrf()))
             .andExpect(status().isBadRequest)
             .andExpect(content().string(containsString("Enter a name for your routine")))
+            .andExpect(content().string(containsString("Could not create routine")))
+            .andExpect(content().string(containsString("class=\"app-error\"")))
         mockMvc.perform(post("/routines").param("name", "x".repeat(161))
             .with(user("exercise-search-test")).with(csrf()))
             .andExpect(status().isBadRequest)

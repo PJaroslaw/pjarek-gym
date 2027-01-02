@@ -3,6 +3,7 @@
   th:fragment="exercise(item, index)"
   th:with="prefix=|exercises[${index}]|"
   class="panel past-exercise"
+  data-validation-group
 >
   <span class="eyebrow" data-exercise-number th:text="|EXERCISE ${index + 1}|">Exercise</span>
   <th:block th:if="${item.routineItemId != null}">
@@ -17,7 +18,7 @@
     ></div>
   </th:block>
   <label th:replace="~{fragments/tracking :: selector(${prefix + '.tracking'}, ${item.tracking?.name()})}"></label>
-  <div class="past-sets">
+  <div class="past-sets" data-validation-group>
     <div class="past-set" th:each="s, row : ${item.sets}">
       <span class="set-count" th:text="${row.count}">1</span>
       <div

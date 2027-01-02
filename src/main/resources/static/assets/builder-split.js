@@ -8,7 +8,7 @@
   const cards = () => Array.from(list.children);
   const isCardio = (card) => field(card, 'kind').value === 'cardio';
 
-  function update() {
+  function update(showErrors = true) {
     const sessions = cards();
     const low = form.elements.minVisits.valueAsNumber;
     const high = form.elements.maxVisits.valueAsNumber;
@@ -29,9 +29,11 @@
     const conflict = cardio > high || (training.length && cardio >= high);
     form.elements.minVisits.setCustomValidity(conflict ? 'Allow a visit for training or remove a cardio session.' : '');
     const advice = [];
-    if (low > high) advice.push('The minimum exceeds the maximum. Adjust the weekly visits.');
-    else if (conflict) advice.push('Cardio takes every visit. Increase the maximum or remove a cardio session.');
-    else {
+    const guidance = form.querySelector('[data-guidance]');
+    guidance.hidden = low > high || Boolean(conflict);
+    if (guidance.hidden) {
+      if (showErrors) showValidation(conflict ? form.elements.minVisits : form.elements.maxVisits, false);
+    } else {
       if (combined) advice.push('Legs are shared between push and pull to fit two strength sessions.');
       if (training.length && cardio)
         advice.push(`Keep ${cardio} cardio ${cardio === 1 ? 'session' : 'sessions'} each week.`);
@@ -44,7 +46,7 @@
       else if (n < high) advice.push('Repeat the rotation on extra visits, or add another session.');
       else advice.push('Review each session before generating your routine.');
     }
-    form.querySelector('[data-guidance]').textContent = advice.join(' ');
+    guidance.textContent = advice.join(' ');
     if (add) add.disabled = n >= 7;
     rotate.hidden = !add || !combined || n >= 7;
     sessions.forEach((card, i) => {
@@ -84,6 +86,7 @@
 
   function append(source, focus) {
     if (list.children.length >= 7) return;
+    clearValidation();
     const card = source.cloneNode(true);
     if (isCardio(card)) {
       field(card, 'kind').value = 'training';
@@ -105,14 +108,7 @@
     },
     true,
   );
-  list.addEventListener(
-    'invalid',
-    (event) => {
-      event.target.closest('details').open = true;
-    },
-    true,
-  );
-  form.addEventListener('input', update);
+  form.addEventListener('input', () => update());
   add?.addEventListener('click', () => append(list.lastElementChild, ''));
   rotate.addEventListener('click', () => {
     const [push, pull] = cards().filter((card) => !isCardio(card));
@@ -123,9 +119,10 @@
   list.addEventListener('click', (event) => {
     const remove = event.target.closest('[data-remove]');
     if (!remove || list.children.length <= 1) return;
+    clearValidation();
     remove.closest('details').remove();
     update();
     add.focus();
   });
-  update();
+  update(false);
 })();

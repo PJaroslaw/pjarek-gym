@@ -1,5 +1,9 @@
 # Workout behavior
 
+## Error messages
+
+Errors stay visible in a red panel with an exclamation mark and a description. When a form needs a correction, the app opens the relevant section and focuses the first invalid field. Search and exercise preview errors appear with the results or in the open dialog. If an action fails after submitting the form, check the alert at the start of the page content or beside the affected form.
+
 ## Exercise library and search
 
 The catalog is imported from `yuhonas/free-exercise-db`. Exercise IDs are numeric catalog identifiers; `source_id` identifies the upstream record. The exercise picker searches names. The full library searches names, primary-muscle metadata, and equipment. Search terms may be entered in any order and tolerate misspellings through PostgreSQL's `pg_trgm` extension.
@@ -107,6 +111,8 @@ There is one temporary draft per signed-in session. Discard it to start over. **
 To favor familiar exercises, enable **Prefer familiar exercises** before generating a routine. The planner gives priority to matches among your 20 most frequently trained exercises over the last 90 days. Only completed workouts with recorded sets count. You can turn it off before regenerating.
 
 To import an existing program from an empty builder, expand **Import a text PDF** or **Import a PDF or screenshot**. Choose a file up to 4 MB. PDFs need selectable text, at most six pages and up to 5000 characters. For a scanned page, use a PNG or JPEG screenshot when a vision model is configured. Crop to the routine so the image fits within 4096 pixels per side and six megapixels.
+
+If a file cannot be imported, the builder reopens the upload panel with the reason above the file chooser. Choose the file again after correcting it. A file larger than 4 MB is flagged before upload.
 
 **Preview import** reads supported tables locally. Each numbered day needs a heading like “Day 1 - Upper” and columns for **Exercise** and **Sets x Rep Range**. The reader uses the main exercise and preserves sets and rep ranges. It skips the optional **Options** and **RIR** columns. Rest defaults to 60 seconds. Other layouts go to the configured provider for transcription. If a long plan exceeds the model’s output limit, try fewer days at a time.
 

@@ -418,7 +418,7 @@ select option{background:var(--option-bg);color:var(--option-color)}
 .past-start select,.past-workout input{width:100%;min-width:0;font-size:16px}
 .past-workout{max-width:720px;margin:auto}
 .past-details{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px}
-.past-details label:first-child{grid-column:1/-1}
+.past-details label:first-of-type{grid-column:1/-1}
 .past-exercise .exercise-picker{margin-top:10px}
 .past-exercise .inline-form{justify-content:space-between}
 .past-set{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:12px}
@@ -526,3 +526,46 @@ body:has(.exercise-preview[open]){overflow:hidden}
 .exercise-preview h1{font-size:23px}
 .exercise-preview h2{font-size:17px}
 .exercise-preview .instructions{font-size:15px;line-height:1.6;margin-bottom:0}
+
+/* Shared feedback for server errors, validation and async requests. */
+.app-error {
+  --error-accent: light-dark(#ba3027, #ff9186);
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  grid-column: 1 / -1;
+  flex: 1 0 100%;
+  gap: 4px 11px;
+  width: 100%;
+  min-width: 0;
+  padding: 15px 16px;
+  border: 1px solid light-dark(#efb6ac, #773d38);
+  border-inline-start: 4px solid var(--error-accent);
+  border-radius: 10px;
+  background: light-dark(#fff2ef, #351f1e);
+  color: light-dark(#65241e, #ffd7cf);
+  font: 400 14px/1.5 var(--font);
+  text-align: left;
+  overflow-wrap: anywhere;
+  scroll-margin-block: 88px 18px;
+}
+.app-error::before {
+  content: "!" / "";
+  grid-row: 1 / 3;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  text-align: center;
+  font: 700 16px/22px var(--font);
+  background: var(--error-accent);
+  color: light-dark(white, #351f1e);
+}
+.app-error > strong {font-size: 15px; line-height: 22px; color: light-dark(#96251c, #ffaba1)}
+.app-error > span {grid-column: 2}
+.app-error:focus-visible {outline: 2px solid var(--error-accent); outline-offset: -2px}
+.content > .app-error, .form-panel > .app-error, .login-card > .app-error {margin-bottom: 18px}
+.content:has(> .app-error) {margin-block-start: 0}
+details:has(.app-error) {scroll-margin-top: 80px}
+form:has(> .app-error) {flex-wrap: wrap}
+form [aria-invalid="true"] {border-color: light-dark(#ba3027, #ff9186); outline: 2px solid light-dark(#ba3027, #ff9186); outline-offset: -2px}
+.exercise-list > .app-error {margin-top: 12px}
+.exercise-picker-results > .app-error {padding: 11px}
