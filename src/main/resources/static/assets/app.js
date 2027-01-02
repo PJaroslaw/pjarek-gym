@@ -443,6 +443,7 @@ if (pastWorkout) {
       set.dispatchEvent(new Event('exercise-added', { bubbles: true }));
       set.querySelector('input:enabled').focus();
     } else if (button.hasAttribute('data-remove-set')) {
+      if (exercise.querySelectorAll('.past-set').length <= 1) return;
       clearValidation();
       button.closest('.past-set').remove();
     } else return;

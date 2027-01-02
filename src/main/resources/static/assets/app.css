@@ -425,6 +425,7 @@ select option{background:var(--option-bg);color:var(--option-color)}
 .past-set .set-count{margin-bottom:11px}
 .past-set .icon-button{width:42px;height:42px}
 .past-set:only-child .icon-button{display:none}
+.past-set > .app-error{grid-row:1}
 .past-workout [data-exercises]{margin-top:16px}
 .past-workout .button:disabled{opacity:.5;cursor:default}
 @media(max-width:620px){.past-details{grid-template-columns:minmax(0,1fr)}.past-start .button{flex:auto}.past-set{gap:6px}.past-exercise .inline-form .button{flex:auto}}
