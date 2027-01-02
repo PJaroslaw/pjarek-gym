@@ -22,6 +22,10 @@ Templates live in `src/main/resources/templates`. Page templates compose fragmen
 | Views and assets      | `templates/`, `static/assets/`                                                                                                      | Server-rendered pages, partial updates, styling, and small client-side interactions                   |
 | Database              | `db/migration/`                                                                                                                     | Versioned PostgreSQL schema managed by Flyway                                                         |
 
+## Progress
+
+`ProgressController` loads the signed-in user's completed sessions through `ProgressService` and `ProgressRepository`. Calendar boundaries use the same time zone as History. Weekly reporting aggregates measurements per workout before summing elapsed seconds. Selectable server-rendered columns link to their week and work without scripts.
+
 ## Authentication and authorization
 
 Login, logout, and static assets are public. Other application routes require authentication, and `/admin/**` routes require the admin role. User-owned routines and workouts are checked against the authenticated user's UUID. Admin inspection pages show another user's data read-only; account administration is handled separately.

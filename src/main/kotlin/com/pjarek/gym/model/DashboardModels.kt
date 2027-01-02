@@ -29,9 +29,9 @@ data class CompletedWorkout(
     }.joinToString(" · ")
 }
 
-data class WorkoutStats(val sessions: Long, val volume: BigDecimal)
-
-data class VolumeTrend(val title: String, val completedAt: Timestamp, val volume: BigDecimal, val barHeight: Double = 0.0)
+data class WorkoutStats(val sessions: Long, val seconds: Long) {
+    val duration get() = progressTime(seconds)
+}
 
 data class ExerciseRecord(
     val name: String, val tracking: Tracking, val reps: Int?, val load: BigDecimal?, val band: String?,
@@ -46,8 +46,7 @@ data class OverviewPage(
     val routineDays: List<RoutineDaySummary>,
     val active: List<ActiveWorkout>,
     val recent: List<CompletedWorkout>,
-    val stats: WorkoutStats,
-    val volumeTrend: List<VolumeTrend>
+    val stats: WorkoutStats
 )
 
 data class HistoryPage(

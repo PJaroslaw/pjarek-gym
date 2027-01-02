@@ -56,6 +56,12 @@ Volume counts reps multiplied by external weight, including added weight. Body m
 
 The workout page shows completed sets separately from the next set to log. Exercise instructions and images can be expanded when needed. The user can move between exercises without losing the current selection when pausing or resuming.
 
+## Progress
+
+The dashboard totals elapsed time across completed workouts. **Progress** shows the current week so far and the preceding three or seven weeks. Weeks start on Monday in the calendar time zone. A past workout belongs to the week it finished. The latest week with workouts opens first.
+
+Select a week to open individual workout summaries. **Time** counts each workout once, splitting cardio-only sessions from the rest. **Cardio** adds recorded activity durations, including intervals inside mixed sessions. These can differ from elapsed session time. **Volume** counts reps multiplied by external weight in your preferred unit. A zero means you trained without logging that metric. A dash means there were no completed workouts.
+
 ## Past workouts
 
 Select a completion date in **History**, choose a routine day or **Ad hoc workout**, and select **Log past workout**. The date and time are editable. Use the server time zone shown on the form, including for sessions that crossed midnight. The finish time must exist in that zone and cannot be in the future. Enter the workout duration in whole minutes, excluding pauses.

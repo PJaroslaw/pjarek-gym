@@ -1,0 +1,218 @@
+.progress-page {
+  --aqua: light-dark(#14796d, #65d7c6);
+  --purple: light-dark(#7650aa, #c5adfc);
+  font-variant-numeric: tabular-nums;
+  max-width: 1050px;
+  margin: auto;
+}
+.progress-heading,
+.progress-entry,
+.weekly-key,
+.progress-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.progress-heading {
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+.progress-heading h1 {
+  margin: 0 0 4px;
+  font-size: clamp(32px, 4vw, 46px);
+  letter-spacing: -0.04em;
+}
+.progress-page small,
+.progress-page p {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.progress-page h2 {
+  font-size: 21px;
+  margin: 0 0 14px;
+  letter-spacing: -0.025em;
+}
+.progress-page .panel {
+  min-width: 0;
+  padding: clamp(15px, 2.5vw, 26px);
+  margin-bottom: 0;
+}
+.progress-page .eyebrow {
+  display: block;
+  margin-bottom: 6px;
+}
+.progress-switch {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.progress-switch a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--chip-bg);
+  color: var(--chip-color);
+  padding: 0 12px;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 650;
+  border-radius: 9px;
+}
+.progress-switch a[aria-current],
+.progress-switch a:hover {
+  color: var(--mint-2);
+  background: var(--nav-selected-bg);
+  box-shadow: inset 0 0 0 1px var(--mint);
+}
+.progress-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 4px 0 24px;
+}
+.progress-totals div + div {
+  border-left: 1px solid var(--line);
+  padding-left: clamp(10px, 3vw, 26px);
+}
+.progress-totals strong {
+  display: block;
+  font-size: clamp(19px, 5vw, 30px);
+  letter-spacing: -0.04em;
+  margin-top: 4px;
+}
+.progress-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (min-width: 1020px) {
+  .progress-columns {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+.progress-value {
+  display: block;
+  font-size: clamp(28px, 4vw, 36px);
+  letter-spacing: -0.04em;
+  margin: 18px 0 4px;
+  overflow-wrap: anywhere;
+}
+.weekly-bars {
+  display: flex;
+  margin: 22px 0 16px;
+}
+.weekly-bars a {
+  flex: 1;
+  text-align: center;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.weekly-bars a > span:last-child {
+  display: block;
+  max-width: 30px;
+  margin: 8px auto 0;
+}
+.weekly-bars a[aria-current],
+.weekly-bars a:hover {
+  color: var(--mint);
+  font-weight: 700;
+}
+.weekly-plot {
+  display: flex;
+  height: 145px;
+  align-items: end;
+  justify-content: center;
+  border-bottom: 1px solid var(--line);
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0 calc(33.33% - 1px),
+    var(--line) calc(33.33% - 1px) 33.33%
+  );
+}
+.weekly-bar {
+  display: block;
+  width: 68%;
+  max-width: 56px;
+  min-height: 2px;
+  background: var(--mint);
+  opacity: 0.6;
+  border-radius: 5px 5px 0 0;
+  overflow: hidden;
+}
+.weekly-bar span {
+  display: block;
+  background: var(--aqua);
+}
+a[aria-current] .weekly-bar,
+a:hover .weekly-bar {
+  opacity: 1;
+}
+.weekly-zero {
+  margin-bottom: 5px;
+  font-size: 15px;
+}
+.weekly-key {
+  font-size: 13px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.weekly-key span:before {
+  display: inline-block;
+  content: '';
+  background: var(--mint);
+  border-radius: 3px;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+}
+.weekly-key span + span:before {
+  background: var(--aqua);
+}
+.progress-page .progress-hint {
+  border-top: 1px solid var(--line);
+  margin-top: 15px;
+  padding-top: 13px;
+  font-size: 13px;
+}
+.progress-entry {
+  padding: 14px 0;
+  line-height: 1.35;
+  color: var(--text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.progress-entry + .progress-entry {
+  border-top: 1px solid var(--line);
+}
+.progress-entry > span:first-child {
+  flex: 1;
+}
+.progress-entry small {
+  font-size: 13px;
+  margin-top: 3px;
+}
+.progress-entry:hover,
+.progress-entry > span:last-child {
+  color: var(--mint);
+}
+.progress-entry > span:last-child {
+  font-size: 21px;
+}
+@media (max-width: 370px) {
+  .progress-heading .progress-switch {
+    gap: 2px;
+  }
+  .progress-switch a {
+    padding: 0 9px;
+    font-size: 13px;
+  }
+  .progress-page small {
+    font-size: 12px;
+  }
+  .weekly-bars a {
+    font-size: 11px;
+  }
+}

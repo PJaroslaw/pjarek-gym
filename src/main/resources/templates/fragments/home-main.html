@@ -18,12 +18,12 @@
     <article>
       <span class="stat-label">SESSIONS LOGGED</span>
       <strong th:text="${stats.sessions}" th:attr="data-stat-sessions=${stats.sessions}">0</strong>
-      <small>completed workouts</small>
+      <a class="text-link" href="/progress">View progress →</a>
     </article>
     <article>
-      <span class="stat-label">TOTAL VOLUME</span>
-      <strong th:text="${#numbers.formatDecimal(stats.volume,1,0)}">0</strong>
-      <small>kg equivalent · reps × weight</small>
+      <span class="stat-label">TRAINING TIME</span>
+      <strong th:text="${stats.duration}">0m</strong>
+      <small>all completed workouts</small>
     </article>
     <article>
       <span class="stat-label">ACTIVE SESSIONS</span>
@@ -129,17 +129,6 @@
         </span>
         <span class="badge">DONE</span>
       </a>
-    </div>
-    <div class="volume-chart" th:if="${!#lists.isEmpty(volumeTrend)}">
-      <span class="eyebrow">SESSION VOLUME TREND</span>
-      <div class="chart-bars">
-        <div
-          class="chart-bar"
-          th:each="v:${volumeTrend}"
-          th:title="${v.title} + ': ' + ${v.volume}"
-          th:style="'height:' + ${v.barHeight} + 'px'"
-        ></div>
-      </div>
     </div>
   </section>
 </main>

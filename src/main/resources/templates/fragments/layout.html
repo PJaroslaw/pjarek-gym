@@ -39,6 +39,7 @@
         <a th:classappend="${navActive == 'home'} ? ' selected'" href="/">Overview</a>
         <a th:classappend="${navActive == 'routines'} ? ' selected'" href="/routines">Routines</a>
         <a th:classappend="${navActive == 'exercises'} ? ' selected'" href="/exercises">Exercises</a>
+        <a th:classappend="${navActive == 'progress'} ? ' selected'" href="/progress">Progress</a>
         <a th:classappend="${navActive == 'history'} ? ' selected'" href="/history">History</a>
         <a th:classappend="${navActive == 'settings'} ? ' selected'" href="/settings">Settings</a>
         <a th:if="${isAdmin}" th:classappend="${navActive == 'admin'} ? ' selected'" href="/admin/users">

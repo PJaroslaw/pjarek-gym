@@ -6,7 +6,6 @@ import com.pjarek.gym.model.ExerciseRecord
 import com.pjarek.gym.model.RoutineDaySummary
 import com.pjarek.gym.model.RoutineSummary
 import com.pjarek.gym.model.Tracking
-import com.pjarek.gym.model.VolumeTrend
 import com.pjarek.gym.model.WorkoutStats
 import java.sql.ResultSet
 import java.util.UUID
@@ -36,11 +35,7 @@ object DashboardRowMappers {
     }
 
     val workoutStats = RowMapper { rs: ResultSet, _ ->
-        WorkoutStats(rs.getLong("sessions"), rs.getBigDecimal("volume"))
-    }
-
-    val volumeTrend = RowMapper { rs: ResultSet, _ ->
-        VolumeTrend(rs.getString("title"), rs.getTimestamp("completed_at"), rs.getBigDecimal("volume"))
+        WorkoutStats(rs.getLong("sessions"), rs.getLong("seconds"))
     }
 
     val exerciseRecord = RowMapper { rs: ResultSet, _ ->
