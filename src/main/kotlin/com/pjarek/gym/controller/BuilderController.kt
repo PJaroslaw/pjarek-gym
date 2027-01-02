@@ -48,7 +48,12 @@ class BuilderController(
         model.addAttribute("revision", state.revision)
         model.addAttribute("pendingImport", state.pendingImport)
         val review = model.getAttribute("review") as? TrainingBrief ?: draft?.brief
-        if (review == null && state.pendingImport == null) planner.warmUp()
+        if (review == null && state.pendingImport == null) {
+            planner.warmUp()
+            if (model.getAttribute("importFailed") == true) {
+                model.addAttribute("importError", model.asMap().remove("errorMessage"))
+            }
+        }
         model.addAttribute("brief", review)
         model.addAttribute("sessions", review?.let { brief ->
             brief.sessions.ifEmpty { List(brief.days) { SessionSpec(draft?.days?.getOrNull(it)?.name.orEmpty().take(80), brief.minutes) } }
@@ -71,6 +76,20 @@ class BuilderController(
         val owner = owner(user)
         var pending: TrainingBrief? = null
         var next = "redirect:/routines/builder"
+        fun reportFailure(error: RuntimeException) {
+            pending?.let { redirect.addFlashAttribute("review", it) }
+            if (action == "import") redirect.addFlashAttribute("importFailed", true)
+            val title = when (action) {
+                "import" -> "Could not import routine"
+                "match" -> "Check the exercise matches"
+                "interpret" -> "Could not read your preferences"
+                "generate", "day" -> "Could not generate routine"
+                "save" -> "Could not save routine"
+                else -> "Could not update draft"
+            }
+            redirect.addFlashAttribute("errorTitle", title)
+            redirect.addFlashAttribute("errorMessage", error.message ?: "Check your entries and try again.")
+        }
         try {
             require(!errors.hasErrors()) { "Check the plan fields." }
             session.update(owner, revision) { state ->
@@ -106,11 +125,9 @@ class BuilderController(
                 DraftSnapshot(owner, updated)
             }
         } catch (error: IllegalArgumentException) {
-            pending?.let { redirect.addFlashAttribute("review", it) }
-            redirect.addFlashAttribute("errorMessage", error.message)
+            reportFailure(error)
         } catch (error: PlanningFailure) {
-            pending?.let { redirect.addFlashAttribute("review", it) }
-            redirect.addFlashAttribute("errorMessage", error.message)
+            reportFailure(error)
         }
         return next
     }

@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head th:replace="~{fragments/layout :: head('Request failed')}"></head>
+  <body class="login-page" th:attr="data-theme=${#strings.toLowerCase(themeMode)}">
+    <main class="login-card">
+      <h1>PJarek Gym Log</h1>
+      <th:block th:replace="~{fragments/feedback :: status(${status})}"></th:block>
+    </main>
+  </body>
+</html>

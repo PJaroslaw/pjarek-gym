@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Sign in · PJarek Gym Log</title>
     <link rel="icon" type="image/x-icon" href="/favicon.ico?v=png-logo-1" />
-    <link rel="stylesheet" href="/assets/app.css" />
+    <link rel="stylesheet" href="/assets/app.css?v=alerts-1" />
+    <script defer src="/assets/app.js?v=alerts-1"></script>
   </head>
   <body class="login-page">
-    <script defer src="/assets/app.js"></script>
     <main class="login-card">
       <a class="brand" href="/">
         <img class="brand-mark" src="/assets/pjarek-gym-log-mark.png" alt="" />
@@ -19,13 +19,17 @@
       </a>
       <h1>Welcome back</h1>
       <p class="muted">Sign in to continue your training.</p>
-      <div class="notice" th:if="${param.error}">Username or password was not accepted.</div>
+      <th:block th:if="${param.error != null}">
+        <div
+          th:replace="~{fragments/feedback :: error('Sign-in failed', 'Check your username and password and try again.')}"
+        ></div>
+      </th:block>
       <div class="notice" th:if="${param.logout}">You have signed out.</div>
       <form method="post" action="/login">
         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
         <label>
           Username
-          <input name="username" autocomplete="username" required autofocus />
+          <input name="username" autocomplete="username" required th:autofocus="${param.error == null}" />
         </label>
         <label>
           Password

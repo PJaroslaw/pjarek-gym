@@ -4,6 +4,107 @@ if (!document.body.dataset.theme) {
   localStorage.setItem('appearance', document.body.dataset.theme);
 }
 
+function errorAlert(heading, message) {
+  const alert = document.createElement('div');
+  alert.className = 'app-error';
+  alert.setAttribute('role', 'alert');
+  const title = document.createElement('strong');
+  title.textContent = heading;
+  const detail = document.createElement('span');
+  detail.textContent = message;
+  alert.append(title, detail);
+  return alert;
+}
+
+const pageError = document.querySelector('.app-error');
+if (pageError) {
+  const form = pageError.closest('form') || pageError.nextElementSibling?.closest('form');
+  form?.addEventListener('input', () => pageError.remove(), { once: true });
+  pageError.focus({ preventScroll: true });
+  (pageError.closest('details') || pageError).scrollIntoView({ block: 'nearest' });
+}
+
+document.querySelectorAll('input[data-max-mb]').forEach((input) => {
+  input.addEventListener('change', () => {
+    const limit = Number(input.dataset.maxMb);
+    const oversized = input.files[0]?.size > limit * 1024 * 1024;
+    input.setCustomValidity(oversized ? `Choose a file up to ${limit} MB and try again.` : '');
+    if (oversized) input.reportValidity();
+  });
+});
+
+let validationError;
+let invalidField;
+const clearValidation = () => {
+  validationError?.remove();
+  invalidField?.removeAttribute('aria-invalid');
+  invalidField?.removeAttribute('aria-errormessage');
+  validationError = null;
+  invalidField = null;
+};
+
+function showValidation(field, focus) {
+  const container = field.closest('[data-validation-group], form');
+  if (!container || !field.validationMessage) return;
+  clearValidation();
+  invalidField = field;
+  let row = field;
+  while (row.parentElement !== container) row = row.parentElement;
+  validationError = errorAlert(field.type === 'file' ? 'Check the file' : 'Check this field', field.validationMessage);
+  validationError.id = 'validation-error';
+  field.setAttribute('aria-invalid', 'true');
+  field.setAttribute('aria-errormessage', validationError.id);
+  row.before(validationError);
+  if (!focus) return;
+  pageError?.remove();
+  for (let parent = field.parentElement; parent; parent = parent.parentElement) {
+    if (parent instanceof HTMLDetailsElement) parent.open = true;
+  }
+  field.focus({ preventScroll: true });
+  validationError.scrollIntoView({ block: 'center' });
+}
+
+// Browsers report every invalid field in one pass. Keep focus on the first one.
+let reporting = false;
+document.addEventListener(
+  'invalid',
+  (event) => {
+    const field = event.target;
+    if (!field.closest('form') || !field.validationMessage) return;
+    event.preventDefault();
+    if (reporting) return;
+    reporting = true;
+    setTimeout(() => {
+      reporting = false;
+    }, 0);
+    showValidation(field, true);
+  },
+  true,
+);
+
+document.addEventListener(
+  'input',
+  (event) => {
+    if (event.target.form && event.target.form === invalidField?.form) clearValidation();
+  },
+  true,
+);
+document.addEventListener('exercise-selected', clearValidation);
+
+function searchError() {
+  return errorAlert('Search failed', 'Please try again.');
+}
+
+for (const type of ['htmx:before:response', 'htmx:error']) {
+  document.addEventListener(type, (event) => {
+    const ctx = event.detail.ctx;
+    if (ctx?.target?.id !== 'exercise-results') return;
+    if (type === 'htmx:before:response' && ctx.response.raw.ok && !ctx.response.raw.redirected) return;
+    event.preventDefault();
+    ctx.target.replaceChildren(searchError());
+  });
+}
+
 const mobileMenuButton = document.querySelector('.menu-toggle');
 const sidebar = document.querySelector('.sidebar');
 const closeMobileMenu = () => {
@@ -135,7 +236,14 @@ const showExercisePreview = async (id) => {
   const previewDialog = document.querySelector('.exercise-preview');
   const previewContent = previewDialog.querySelector('.exercise-preview-content');
   const request = new AbortController();
-  previewDialog.addEventListener('close', () => request.abort(), { once: true });
+  previewDialog.addEventListener(
+    'close',
+    () => {
+      request.abort();
+      previewContent.replaceChildren();
+    },
+    { once: true },
+  );
   previewContent.textContent = 'Loading exercise…';
   previewDialog.showModal();
   try {
@@ -147,7 +255,8 @@ const showExercisePreview = async (id) => {
     const details = await response.text();
     if (!request.signal.aborted) previewContent.innerHTML = details;
   } catch {
-    if (!request.signal.aborted) previewContent.textContent = 'Could not load exercise details. Close and try again.';
+    if (!request.signal.aborted)
+      previewContent.replaceChildren(errorAlert('Could not load exercise details', 'Close and try again.'));
   }
 };
 
@@ -207,7 +316,7 @@ const initExercisePicker = (picker) => {
         results.append(row);
       });
     } catch (error) {
-      if (error.name !== 'AbortError') showMessage('Search failed. Please try again.');
+      if (error.name !== 'AbortError') results.replaceChildren(searchError());
     }
   };
 
@@ -325,6 +434,7 @@ if (pastWorkout) {
     } else if (button.hasAttribute('data-remove-exercise')) {
       exercise.remove();
     } else if (button.hasAttribute('data-add-set')) {
+      clearValidation();
       const sets = exercise.querySelector('.past-sets');
       const set = (sets.lastElementChild || template.querySelector('.past-set')).cloneNode(true);
       const selected = sets.lastElementChild?.querySelector('[data-mode]');
@@ -333,6 +443,8 @@ if (pastWorkout) {
       set.dispatchEvent(new Event('exercise-added', { bubbles: true }));
       set.querySelector('input:enabled').focus();
     } else if (button.hasAttribute('data-remove-set')) {
+      if (exercise.querySelectorAll('.past-set').length <= 1) return;
+      clearValidation();
       button.closest('.past-set').remove();
     } else return;
     renumber();

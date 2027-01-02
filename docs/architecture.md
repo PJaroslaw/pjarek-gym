@@ -30,6 +30,12 @@ Spring Security protects POST forms with CSRF tokens. A user given a temporary p
 
 For schema details and migration rules, see [Data and migrations](data-and-migrations.md). For routines, sets, and sessions, see [Workout behavior](workouts.md).
 
+## Error feedback
+
+Use the shared `fragments/feedback` error alert for server-rendered failures. Set `errorMessage` and an optional `errorTitle` on the model or as redirect flash attributes. The page shell places the alert at the start of the content. Standalone authentication pages and errors specific to a form use the same alert locally. The import form takes over the message only when the file chooser is available. Error pages show safe text for the HTTP status and keep server exception details private.
+
+Client-side validation, failed exercise lookups and preview requests use the same `.app-error` styling and alert semantics. Validation preserves browser constraints and custom validity messages. Use `data-validation-group` for sections within long forms so the message stays near the field. Error text is inserted with `th:text` or `textContent`. Informational notices and empty results stay distinct from errors.
+
 ## Exercise selection
 
 Routine editors, import reviews, live workouts and past workout entries share `fragments/exercise-picker`. Past workout rows supply a field prefix for indexed form binding. Each result has separate selection and preview buttons. Only selection updates the exercise ID and dispatches `exercise-selected` for tracking suggestions.

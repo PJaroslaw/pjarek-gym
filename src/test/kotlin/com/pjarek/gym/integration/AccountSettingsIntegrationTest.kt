@@ -16,6 +16,28 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 class AccountSettingsIntegrationTest : IntegrationTestSupport() {
     @Test
+    fun `sign-in errors use the shared alert while logout stays informational`() {
+        mockMvc.perform(get("/login").param("error", ""))
+            .andExpect(status().isOk)
+            .andExpect(content().string(containsString("role=\"alert\"")))
+            .andExpect(content().string(containsString("Sign-in failed")))
+        mockMvc.perform(get("/login").param("logout", ""))
+            .andExpect(content().string(containsString("You have signed out.")))
+            .andExpect(content().string(not(containsString("role=\"alert\""))))
+    }
+
+    @Test
+    fun `shared page errors are inside the content and escape message text`() {
+        val html = mockMvc.perform(get("/settings").with(user("exercise-search-test"))
+            .flashAttr("errorMessage", "Invalid <b>value</b>"))
+            .andExpect(status().isOk).andReturn().response.contentAsString
+        val content = html.substringAfter("<main class=\"content\">", "").substringBefore("</main>")
+        assertTrue("Invalid &lt;b&gt;value&lt;/b&gt;" in content)
+        assertTrue("tabindex=\"-1\"" in content.substringBefore("<h1>"))
+        assertEquals(1, Regex("role=\"alert\"").findAll(html).count())
+    }
+
+    @Test
     fun `temporary password forces an unrestricted-length password change after login`() {
         val temporaryPassword = "LongPassphrase".repeat(24)
         mockMvc.perform(post("/admin/users")

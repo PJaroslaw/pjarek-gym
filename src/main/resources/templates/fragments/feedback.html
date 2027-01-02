@@ -1,0 +1,36 @@
+<div
+  xmlns:th="http://www.thymeleaf.org"
+  th:fragment="error(heading, message)"
+  class="app-error"
+  role="alert"
+  tabindex="-1"
+>
+  <strong th:text="${heading}"></strong>
+  <span th:text="${message}"></span>
+</div>
+
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="status(code)">
+  <th:block th:switch="${code}">
+    <th:block th:case="404">
+      <div
+        th:replace="~{fragments/feedback :: error('404 · Page not found', 'This page may have been removed or the address may be incorrect.')}"
+      ></div>
+    </th:block>
+    <th:block th:case="403">
+      <div
+        th:replace="~{fragments/feedback :: error('403 · Access denied', 'You do not have permission to access this page.')}"
+      ></div>
+    </th:block>
+    <th:block th:case="413">
+      <div
+        th:replace="~{fragments/feedback :: error('File too large', 'Choose a routine file up to 4 MB and try again.')}"
+      ></div>
+    </th:block>
+    <th:block th:case="*">
+      <div
+        th:replace="~{fragments/feedback :: error('Request failed', 'Please try again. If the problem continues, contact your administrator.')}"
+      ></div>
+    </th:block>
+  </th:block>
+  <a class="button primary" href="/">Return to overview</a>
+</th:block>

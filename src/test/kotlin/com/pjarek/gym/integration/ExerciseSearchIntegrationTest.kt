@@ -60,6 +60,8 @@ class ExerciseSearchIntegrationTest : IntegrationTestSupport() {
         mockMvc.perform(get("/exercise/9223372036854775807")
             .with(user("exercise-search-test")))
             .andExpect(status().isNotFound)
+            .andExpect(content().string(containsString("role=\"alert\"")))
+            .andExpect(content().string(containsString("Page not found")))
     }
 
     @Test

@@ -91,6 +91,19 @@ class PastWorkoutIntegrationTest : IntegrationTestSupport() {
     }
 
     @Test
+    fun `validation messages stay inside each set so the only set cannot gain a sibling`() {
+        val form = mockMvc.perform(get("/workouts/past?day=2025-04-14").with(athlete))
+            .andExpect(status().isOk).andReturn().response.contentAsString
+        val initial = form.substringBefore("<template")
+        val template = form.substringAfter("<template data-new-exercise").substringBefore("</template>")
+        for (exercise in listOf(initial, template)) {
+            val row = exercise.substringAfter("class=\"past-set\"", "").substringBefore(">")
+            assertTrue("data-validation-group" in row)
+            assertTrue("data-remove-set" in exercise)
+        }
+    }
+
+    @Test
     fun `past workout validation keeps the selected exercise available for preview`() {
         val form = mockMvc.perform(workout().param("exercises[0].name", "Incline Dumbbell Press")
             .with { it.setParameter("durationMinutes", "0"); it })

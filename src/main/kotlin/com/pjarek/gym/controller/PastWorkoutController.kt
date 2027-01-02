@@ -54,6 +54,7 @@ class PastWorkoutController(private val pastWorkoutService: PastWorkoutService, 
                 model.addAttribute("errorMessage", error.message)
             }
         }
+        model.addAttribute("errorTitle", "Could not save workout")
         return render(model)
     }
 

@@ -196,6 +196,27 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
     }
 
     @Test
+    fun `a failed PDF import opens the file panel with one alert and a retry clears it`() {
+        `when`(model.enabled).thenReturn(true)
+        val version = revision()
+        fun upload(bytes: ByteArray) = mockMvc.perform(multipart(url)
+            .file(MockMultipartFile("source", "routine.pdf", "application/pdf", bytes))
+            .session(session).with(athlete).with(csrf()).param("revision", version).param("action", "import"))
+
+        upload("%PDF-invalid".toByteArray()).andExpect(redirectedUrl(url))
+        val html = page().response.contentAsString
+        assertEquals(1, Regex("role=\"alert\"").findAll(html).count())
+        val panel = html.substringAfter("<details").substringBefore("</details>")
+        assertTrue("open" in panel.substringBefore(">"))
+        assertTrue("Could not import routine" in panel && "Could not read this file" in panel)
+        assertTrue("class=\"app-error\"" in panel.substringBefore("type=\"file\""))
+        upload(tablePdf()).andExpect(redirectedUrl(url))
+        val review = page().response.contentAsString
+        assertTrue("Check exercise matches" in review)
+        assertFalse("role=\"alert\"" in review)
+    }
+
+    @Test
     fun `PDF review keeps all targets and requires confirmation before preview or save`() {
         `when`(model.enabled).thenReturn(true)
         mockMvc.perform(multipart(url).file(MockMultipartFile("source", "table.pdf", "application/pdf", tablePdf()))
@@ -286,8 +307,10 @@ class BuilderIntegrationTest : IntegrationTestSupport() {
         val before = revision()
         assertTrue(page().response.contentAsString.contains("0:50"))
         upload("invalid".toByteArray()).andExpect(flash().attributeExists("errorMessage"))
-        assertEquals(before, revision())
-        assertTrue(page().response.contentAsString.contains("Plank"))
+        val failed = page()
+        assertEquals(before, failed.modelAndView!!.model["revision"].toString())
+        assertTrue("Could not import routine" in failed.response.contentAsString)
+        assertTrue("Plank" in failed.response.contentAsString)
     }
 
     @Test
